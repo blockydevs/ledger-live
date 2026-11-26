@@ -80,6 +80,14 @@ describe("Algorand coin framework signer", () => {
     );
   });
 
+  it("rejects when the device returns no signature", async () => {
+    const { transport } = makeTransport(Buffer.alloc(0));
+
+    await expect(createSigner(transport).signTransaction(PATH, "abcd")).rejects.toThrow(
+      "Algorand: no signature returned from device",
+    );
+  });
+
   it("returns a hex signature that combines with the unsigned transaction", async () => {
     const unsigned = await craftUnsignedPayment();
     const { transport } = makeTransport();
