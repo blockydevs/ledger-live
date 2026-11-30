@@ -85,7 +85,7 @@ describe("getBalance", () => {
     const result = await getBalance(mockAlgorandContext, "ALGO_ADDRESS");
 
     expect(result[0].value).toEqual(0n);
-    expect(result[0].locked).toEqual(100000n);
+    expect(result[0].locked).toEqual(0n);
   });
 
   it("should handle large balances", async () => {

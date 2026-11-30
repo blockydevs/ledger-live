@@ -13,3 +13,12 @@ export const asaToken: TokenCurrency = {
   parentCurrencyId: algorandCurrency.id,
   tokenType: "asa",
 };
+
+export const usdtAsaToken: TokenCurrency = {
+  ...asaToken,
+  id: TokenCurrencyIdSchema.parse("algorand/asa/312769"),
+  name: "Tether USDt",
+  ticker: "USDT",
+  units: [{ name: "USDT", code: "USDT", magnitude: 6 }],
+  contractAddress: "XIU7HGGAJ3QOTATPDSIIHPFVKMICXKHMOR2FJKHTVLII4FAOA3CYZQDLG4",
+};
