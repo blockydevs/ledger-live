@@ -110,10 +110,12 @@ export default function DelegationStarted({ navigation, route }: Props) {
         ...route.params,
         transaction: bridge.updateTransaction(transaction, {
           assetId,
+          assetReference: extractTokenId(assetId),
+          assetOwner: mainAccount.freshAddress,
         }),
       });
     },
-    [navigation, route.params, bridge, transaction],
+    [navigation, route.params, bridge, transaction, mainAccount.freshAddress],
   );
   const subAccounts = mainAccount.subAccounts;
 
