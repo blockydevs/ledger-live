@@ -29,12 +29,12 @@ export const coinModuleLoaders: CoinModuleLoader[] = [
     loadMockAccount: () => import("@ledgerhq/coin-algorand/mock").then(m => m.default),
     loadLocalApi: () =>
       import("../families/algorand/coinModuleApi").then(m => m.createLocalAlgorandApi),
-    // Algorand runs on the legacy bridge: FullSync reads its account data too.
-    localApiServesAccountData: false,
     loadSigner: () => import("../families/algorand/signer").then(m => m.default),
     loadBridgeApi: () => import("../families/algorand/bridge/api").then(m => m.default),
     loadAccountRawAssign: () =>
       import("../families/algorand/accountRawAssign").then(m => m.default),
+    loadBridgeExtensions: () =>
+      import("../families/algorand/bridgeExtensions").then(m => m.default),
   },
   {
     family: "aptos",

@@ -6,13 +6,17 @@ import {
   getAccount,
   getAccountTransactions,
 } from "@ledgerhq/coin-algorand/network";
+import { setCryptoAssetsStore } from "@ledgerhq/ledger-wallet-framework/cryptoAssetsStore";
+import { LiveConfig } from "@ledgerhq/live-config/LiveConfig";
 import network from "@ledgerhq/live-network";
 import type { Account, TokenAccount } from "@ledgerhq/types-live";
 import BigNumber from "bignumber.js";
 import { ASA_ID, asaToken } from "../../families/algorand/__mocks__/asa.mock";
+import { algorandConfig } from "../../families/algorand/config";
 import { applyMemoToTransaction } from "../descriptor/send/memo";
 import { getCoinModuleApi } from "./api";
 import { buildSubAccounts } from "./buildSubAccounts";
+import { genericGetAccountShape } from "./getAccountShape";
 import { genericPrepareTransaction } from "./prepareTransaction";
 import type { GenericTransaction, OperationCommon } from "./types";
 import { adaptCoreOperationToLiveOperation } from "./utils";
@@ -50,6 +54,61 @@ const account = {
   subAccounts: [asaSubAccount],
   pendingOperations: [],
 } as unknown as Account;
+
+const optInOfSender = {
+  id: "TX_OPT_IN",
+  rootId: "TX_OPT_IN",
+  type: AlgoTransactionType.ASSET_TRANSFER,
+  senderAddress: SENDER,
+  feesPayer: SENDER,
+  fee: new BigNumber(1000),
+  round: 1000,
+  timestamp: "1700000000",
+  note: "",
+  senderRewards: new BigNumber(0),
+  recipientRewards: new BigNumber(0),
+  closeRewards: undefined,
+  closeAmount: undefined,
+  details: {
+    assetAmount: new BigNumber(0),
+    assetSenderAddress: undefined,
+    assetRecipientAddress: SENDER,
+    assetId: ASA_ID,
+    assetCloseToAddress: undefined,
+    assetCloseAmount: undefined,
+  },
+};
+
+async function syncSender(
+  heldAssets: { assetId: string; balance: BigNumber }[],
+  initialAccount?: Account,
+) {
+  LiveConfig.setConfig(algorandConfig);
+  const { getCoinModuleApi: resolveApi } = jest.requireActual<typeof import("./api")>("./api");
+  const localApi = await resolveApi("algorand", "local");
+  jest.mocked(getCoinModuleApi).mockResolvedValue({
+    ...localApi,
+    lastBlock: async () => ({ height: 1000, hash: "", time: new Date(0) }),
+  });
+  jest.mocked(getAccount).mockResolvedValue({
+    address: SENDER,
+    round: 1000,
+    balance: new BigNumber(1_000_000),
+    assets: heldAssets,
+  });
+
+  return genericGetAccountShape("algorand", "local")(
+    {
+      currency,
+      initialAccount,
+      address: SENDER,
+      derivationMode: "",
+      derivationPath: "44'/283'/0'/0'/0'",
+      index: 0,
+    },
+    { paginationConfig: {}, blacklistedTokenIds: [] },
+  );
+}
 
 async function prepareAndCaptureIntent(transaction: GenericTransaction) {
   const estimateFees = jest.fn().mockResolvedValue({ value: 1000n });
@@ -244,5 +303,39 @@ describe("Algorand on the generic adapter", () => {
     expect(subAccounts).toEqual([
       expect.objectContaining({ balance: new BigNumber(500), operationsCount: 1 }),
     ]);
+  });
+
+  it("shows an opt-in on the main account as an OPT_IN with its asset id", async () => {
+    jest.mocked(getAccountTransactions).mockResolvedValue({
+      transactions: [optInOfSender],
+      nextToken: undefined,
+    });
+
+    const shape = await syncSender([{ assetId: ASA_ID, balance: new BigNumber(0) }]);
+
+    expect(shape.operations).toEqual([
+      expect.objectContaining({
+        type: "OPT_IN",
+        value: new BigNumber(1000),
+        extra: expect.objectContaining({ assetId: ASA_ID }),
+      }),
+    ]);
+  });
+
+  it("removes the sub-account of an ASA the account opted out of", async () => {
+    jest.mocked(getAccountTransactions).mockResolvedValue({
+      transactions: [],
+      nextToken: undefined,
+    });
+
+    setCryptoAssetsStore({
+      findTokenById: async id => (id === asaToken.id ? asaToken : undefined),
+      findTokenByAddressInCurrency: async () => undefined,
+      getTokensSyncHash: async () => "",
+    });
+
+    const shape = await syncSender([], { ...account, operations: [], blockHeight: 900 } as Account);
+
+    expect(shape.subAccounts).toEqual([]);
   });
 });
