@@ -285,7 +285,7 @@ describe("listOperations", () => {
     const { items } = await listOperations(mockAlgorandContext, address, { order: "desc" });
 
     expect(items[0].details).toEqual({
-      memo: { type: "string", kind: "note", value: "b3B0LWlu" },
+      memo: "b3B0LWlu",
       ledgerOpType: "OPT_IN",
     });
   });
@@ -420,9 +420,7 @@ describe("listOperations", () => {
 
     const { items } = await listOperations(mockAlgorandContext, address, { order: "desc" });
 
-    // LIVE-35921 flips this to: const memo = "Test memo";
-    const memo = { type: "string", kind: "note", value: "Test memo" };
-    expect(items[0].details).toEqual({ memo });
+    expect(items[0].details).toEqual({ memo: "Test memo" });
   });
 
   it("should create a separate reward operation for rewards credited to the observed account", async () => {
@@ -490,7 +488,7 @@ describe("listOperations", () => {
 
     expect(items.map(item => item.type)).toEqual(["OPT_IN", "REWARD"]);
     expect(items[1].details).toEqual({
-      memo: { type: "string", kind: "note", value: "b3B0LWlu" },
+      memo: "b3B0LWlu",
     });
   });
 
@@ -1124,7 +1122,7 @@ describe("listOperations", () => {
     expect(items[1]).toMatchObject({
       id: "SEND-fees",
       type: "FEES",
-      details: { memo: { type: "string", kind: "note", value: "aGk=" } },
+      details: { memo: "aGk=" },
     });
   });
 
