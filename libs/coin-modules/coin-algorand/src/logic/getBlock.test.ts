@@ -199,7 +199,7 @@ describe("getBlock", () => {
       address: ALICE,
       asset: USDC,
       ledgerOpType: "OPT_IN",
-      memo: { type: "string", kind: "note", value: "b3B0LWlu" },
+      memo: "b3B0LWlu",
     });
   });
   it("does not add an OPT_IN operation to a zero clawback self-transfer", async () => {
@@ -326,7 +326,7 @@ describe("getBlock", () => {
 
     expect(transactions[0].details).toEqual({
       txType: "pay",
-      memo: { type: "string", kind: "note", value: "aW52b2ljZSA0Mg==" },
+      memo: "aW52b2ljZSA0Mg==",
     });
   });
 
@@ -356,10 +356,10 @@ describe("getBlock", () => {
 
     const { transactions } = await getBlock(mockAlgorandContext, HEIGHT);
 
-    const inner = { type: "string", kind: "note", value: "aW5uZXI=" };
+    const inner = "aW5uZXI=";
     expect(transactions[0].details).toEqual({
       txType: "appl",
-      memo: { type: "string", kind: "note", value: "cm9vdA==" },
+      memo: "cm9vdA==",
       innerNotes: [
         { from: "APP", to: ALICE, asset: NATIVE, memo: inner, operationIndex: 2 },
         { from: "APP", to: CAROL, asset: NATIVE, memo: inner, operationIndex: 4 },
@@ -391,7 +391,7 @@ describe("getBlock", () => {
         from: "APP",
         to: ALICE,
         asset: NATIVE,
-        memo: { type: "string", kind: "note", value: "c2Vjb25k" },
+        memo: "c2Vjb25k",
         operationIndex: 2,
       },
     ]);
@@ -457,7 +457,7 @@ describe("getBlock", () => {
           from: "APP2",
           to: BOB,
           asset: NATIVE,
-          memo: { type: "string", kind: "note", value: "bmVzdGVk" },
+          memo: "bmVzdGVk",
           operationIndex: 0,
         },
       ],
@@ -477,7 +477,7 @@ describe("getBlock", () => {
 
     const { transactions } = await getBlock(mockAlgorandContext, HEIGHT);
 
-    const memo = { type: "string", kind: "note", value: "cm9vdA==" };
+    const memo = "cm9vdA==";
     const { operations, details } = transactions[0];
     expect(details?.participationRewards).toEqual([
       { address: ALICE, amount: 1n, memo, operationIndex: 2 },

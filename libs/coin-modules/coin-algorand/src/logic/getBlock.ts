@@ -11,8 +11,6 @@ import type {
   ExplorerInnerTransaction,
   ExplorerTransaction,
 } from "../network/types";
-import type { AlgorandMemo } from "../types";
-import { toNoteMemo } from "./common";
 import { getBlockInfo } from "./getBlockInfo";
 
 const NATIVE_ASSET: AssetInfo = { type: "native" };
@@ -37,7 +35,7 @@ export async function getBlock(context: AlgorandContext, height: number): Promis
 
 // A block only holds transactions that succeeded
 function toBlockTransaction(tx: ExplorerTransaction<ExplorerAmount>): BlockTransaction {
-  const memo = toNoteMemo(tx.note);
+  const memo = tx.note;
   const collected: Collected = { operations: [], innerNotes: [], participationRewards: [] };
   collectOperations(tx, collected, false);
   const { operations, innerNotes, participationRewards } = collected;
@@ -62,12 +60,12 @@ type InnerNote = {
   from: string;
   to: string;
   asset: AssetInfo;
-  memo: AlgorandMemo;
+  memo: string;
   operationIndex: number;
 };
 
 // operationIndex: the transfer without peer that credits the reward in `operations`
-type Reward = { address: string; amount: bigint; memo?: AlgorandMemo; operationIndex: number };
+type Reward = { address: string; amount: bigint; memo?: string; operationIndex: number };
 
 type Collected = {
   operations: BlockOperation[];
@@ -82,7 +80,7 @@ function collectOperations(
   inner: boolean,
 ): void {
   const { operations, innerNotes, participationRewards } = collected;
-  const memo = toNoteMemo(tx.note);
+  const memo = tx.note;
   const legs = transferLegs(tx);
   if (inner && memo) {
     // Each leg gives its debit then its credit, in order
@@ -160,7 +158,7 @@ function toOptOperations(
   const ledgerOpType = getOptInOutType(tx.sender, source, assetTransfer);
   if (!ledgerOpType) return [];
   // Same memo as the listOperations OPT row of this transaction
-  const memo = toNoteMemo(tx.note);
+  const memo = tx.note;
   return [{ type: "other", address: source, asset, ledgerOpType, ...(memo ? { memo } : {}) }];
 }
 
