@@ -23,16 +23,23 @@ describe("Algorand coin framework layer", () => {
     await expect(getCoinFrameworkCurrencyBridge("algorand", "local")).resolves.toBeDefined();
   });
 
-  it("stays off the generic coin framework", () => {
-    expect(isGenericCoinFrameworkFamily("algorand")).toBe(false);
+  it("runs on the generic coin framework", () => {
+    expect(isGenericCoinFrameworkFamily("algorand")).toBe(true);
   });
 
-  it("ships a local api that the account data layer does not read", () => {
+  it("keeps a legacy bridge that still constructs", async () => {
+    const setup = await import("../../families/algorand/setup");
+
+    expect(setup.bridge.currencyBridge.scanAccounts).toEqual(expect.any(Function));
+    expect(setup.bridge.accountBridge.signOperation).toEqual(expect.any(Function));
+  });
+
+  it("ships a local api that the account data layer reads", () => {
     registerAllCoins();
     const algorand = getCryptoCurrencyById("algorand");
 
     expect(hasLocalApi(algorand)).toBe(true);
-    expect(localApiServesAccountData(algorand)).toBe(false);
+    expect(localApiServesAccountData(algorand)).toBe(true);
   });
 
   it("has a node and an indexer in its default configuration", () => {

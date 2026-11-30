@@ -1,6 +1,7 @@
 import BigNumber from "bignumber.js";
 import { genericEstimateMaxSpendable } from "../estimateMaxSpendable";
 import * as coinframework from "../api";
+import { createTransaction } from "../createTransaction";
 import { Account } from "@ledgerhq/types-live";
 import { getCryptoCurrencyById } from "@domain/entity-currency-crypto";
 import { UnsupportedMaxSpendableFilter } from "@ledgerhq/ledger-wallet-framework/errors";
@@ -406,6 +407,37 @@ describe("genericEstimateMaxSpendable", () => {
       });
 
       expect(result.toString()).toBe("29000000");
+    });
+  });
+
+  describe("Algorand: the draft starts from the default transaction", () => {
+    it("estimates the fee of a draft that carries the zero nonce", async () => {
+      const actual =
+        jest.requireActual<typeof import("../createTransaction")>("../createTransaction");
+      jest.mocked(createTransaction).mockImplementationOnce(actual.createTransaction);
+      const algorandAccount = {
+        ...dummyAccount,
+        currency: getCryptoCurrencyById("algorand"),
+        balance: new BigNumber(1_000_000),
+        spendableBalance: new BigNumber(900_000),
+      } as unknown as Account;
+      mockedGetCoinModuleApi.mockReturnValue({
+        craftTransactionData,
+        estimateFees: estimateFeesMock.mockResolvedValue({ value: 1000n }),
+      });
+
+      const estimate = genericEstimateMaxSpendable("mainnet", "algorand");
+      const result = await estimate({
+        account: algorandAccount,
+        parentAccount: null,
+        transaction: {} as any,
+      });
+
+      expect(estimateFeesMock).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ sequence: 0n, useAllAmount: true }),
+      );
+      expect(result.toString()).toBe("899000");
     });
   });
 
