@@ -7,11 +7,7 @@ import {
   InvalidAddress,
   FeeTooHigh,
 } from "@ledgerhq/ledger-wallet-framework/errors";
-import type {
-  AlgorandAccount,
-  AlgorandTransaction,
-  Transaction,
-} from "@ledgerhq/coin-algorand/types";
+import type { AlgorandTransaction, Transaction } from "@ledgerhq/coin-algorand/types";
 import type { Account, AccountBridge, CurrencyBridge } from "@ledgerhq/types-live";
 import { ALGORAND_DUMMY_ADDRESS } from "@ledgerhq/coin-algorand/constants";
 import {
@@ -28,8 +24,6 @@ import {
   updateTransaction,
 } from "@ledgerhq/ledger-wallet-framework/bridge/jsHelpers";
 import { getMainAccount } from "@ledgerhq/ledger-wallet-framework/account/index";
-import { assignToAccountRaw, assignFromAccountRaw } from "@ledgerhq/coin-algorand/serialization";
-import { initAccount } from "@ledgerhq/coin-algorand/initAccount";
 import { validateAddress } from "../../../bridge/validateAddress";
 
 const receive = makeAccountBridgeReceive();
@@ -59,7 +53,7 @@ const estimateMaxSpendable: AccountBridge<AlgorandTransaction>["estimateMaxSpend
   return Promise.resolve(BigNumber.max(0, account.balance.minus(estimatedFees)));
 };
 
-const getTransactionStatus = (account: AlgorandAccount, transaction: Transaction) => {
+const getTransactionStatus = (account: Account, transaction: Transaction) => {
   const errors: Record<string, Error> = {};
   const warnings: Record<string, Error> = {};
   const useAllAmount = !!transaction.useAllAmount;
@@ -114,9 +108,6 @@ const accountBridge: AccountBridge<AlgorandTransaction, any> = {
   prepareTransaction,
   sync,
   receive,
-  assignToAccountRaw,
-  assignFromAccountRaw,
-  initAccount,
   signOperation,
   signRawOperation,
   broadcast,

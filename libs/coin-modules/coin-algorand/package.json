@@ -41,10 +41,6 @@
       "require": "./lib/api/index.js",
       "default": "./lib-es/api/index.js"
     },
-    "./bridge": {
-      "require": "./lib/bridge/index.js",
-      "default": "./lib-es/bridge/index.js"
-    },
     "./config": {
       "@ledgerhq/source": "./src/config.ts",
       "require": "./lib/config.js",
@@ -91,9 +87,7 @@
     "axios": "catalog:",
     "bignumber.js": "^9.1.2",
     "invariant": "^2.2.2",
-    "lodash": "catalog:",
-    "prando": "^6.0.1",
-    "rxjs": "catalog:"
+    "prando": "^6.0.1"
   },
   "devDependencies": {
     "@ledgerhq/disable-network-setup": "workspace:^",
@@ -104,7 +98,6 @@
     "@swc/jest": "catalog:",
     "@types/invariant": "2.2.37",
     "@types/jest": "catalog:",
-    "@types/lodash": "catalog:",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",
     "typescript": "catalog:",

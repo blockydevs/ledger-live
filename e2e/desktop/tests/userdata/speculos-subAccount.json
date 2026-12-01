@@ -2574,10 +2574,6 @@
           },
           "xpub": "EGNHD4QG6ZMRQPH5D7DMQA6VGN4JRF5QJUYST25W4ISTLPVHUF37BPQB6E",
           "subAccounts": [],
-          "algorandResources": {
-            "rewards": "0",
-            "nbAssets": 0
-          },
           "swapHistory": [],
           "name": "Algorand 1",
           "starred": false

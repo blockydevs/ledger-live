@@ -1,6 +1,5 @@
 import type {
   Account,
-  AccountRaw,
   Operation,
   OperationExtra,
   OperationExtraRaw,
@@ -12,21 +11,6 @@ import type {
 } from "@ledgerhq/types-live";
 import type BigNumber from "bignumber.js";
 import type { AlgorandOperationMode } from "./model";
-
-export const AlgorandOperationTypeEnum = {
-  PAYMENT: 0,
-  ASSET_OPT_IN: 7,
-  ASSET_OPT_OUT: 8,
-  ASSET_TRANSFER: 9,
-};
-
-export type AlgorandResourcesBridge = {
-  nbAssets: number;
-};
-
-export type AlgorandResourcesRaw = {
-  nbAssets: number;
-};
 
 export type AlgorandTransaction = TransactionCommon & {
   family: "algorand";
@@ -88,10 +72,4 @@ export function isAlgorandOperationExtraRaw(
   );
 }
 
-export type AlgorandAccount = Account & {
-  algorandResources?: AlgorandResourcesBridge;
-};
-
-export type AlgorandAccountRaw = AccountRaw & {
-  algorandResources?: AlgorandResourcesRaw;
-};
+export type AlgorandAccount = Account;
