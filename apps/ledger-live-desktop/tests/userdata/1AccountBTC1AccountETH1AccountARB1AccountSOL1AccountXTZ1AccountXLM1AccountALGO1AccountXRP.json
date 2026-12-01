@@ -462,11 +462,7 @@
           "spendableBalance": "10000000",
           "xpub": "",
           "subAccounts": [],
-          "swapHistory": [],
-          "algorandResources": {
-            "rewards": "0",
-            "nbAssets": 0
-          }
+          "swapHistory": []
         },
         "version": 1
       },

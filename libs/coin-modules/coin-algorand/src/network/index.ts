@@ -8,7 +8,7 @@ export {
 } from "./algod";
 
 // Indexer API
-export { getAccountTransactions, getAllAccountTransactions, getBlockTransactions } from "./indexer";
+export { getAccountTransactions, getBlockTransactions } from "./indexer";
 export type { GetTransactionsOptions } from "./indexer";
 
 // Types

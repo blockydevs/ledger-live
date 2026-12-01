@@ -19,15 +19,6 @@ export function computeMinimumBalance(nbAssets: number, isOptingIn = false): big
   return base * (1n + BigInt(nbAssets) + newAsset);
 }
 
-/**
- * Compute max spendable balance for an Algorand account
- */
-export function computeMaxSpendable(balance: bigint, nbAssets: number, isOptingIn = false): bigint {
-  const minBalance = computeMinimumBalance(nbAssets, isOptingIn);
-  const maxSpendable = balance - minBalance;
-  return maxSpendable > 0n ? maxSpendable : 0n;
-}
-
 /** Decode an indexer note (base64 bytes) to text. A binary note stays in base64. */
 export function decodeNote(note: string | undefined): string | undefined {
   if (!note) return undefined;

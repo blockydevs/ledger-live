@@ -2,15 +2,7 @@ import { genAddress, genHex } from "@ledgerhq/ledger-wallet-framework/mocks/help
 import { Account, OperationType } from "@ledgerhq/types-live";
 import BigNumber from "bignumber.js";
 import Prando from "prando";
-import type { AlgorandAccount, AlgorandOperation } from "./types";
-
-function setAlgorandResources(account: Account): Account {
-  /** format algorandResources given the new delegations */
-  (account as AlgorandAccount).algorandResources = {
-    nbAssets: account.subAccounts?.length ?? 0,
-  };
-  return account;
-}
+import type { AlgorandOperation } from "./types";
 
 function genBaseOperation(
   account: Account,
@@ -79,7 +71,6 @@ function addOptOut(account: Account, rng: Prando): Account {
 function genAccountEnhanceOperations(account: Account, rng: Prando): Account {
   addOptIn(account, rng);
   addOptOut(account, rng);
-  setAlgorandResources(account);
   return account;
 }
 
@@ -95,9 +86,8 @@ function postSyncAccount(account: Account): Account {
 
 /**
  * post account scan data logic
- * clears account algorand resources if supposed to be empty
  * @memberof algorand/mock
- * @param {AlgorandAccount} account
+ * @param {Account} account
  */
 function postScanAccount(
   account: Account,
@@ -108,9 +98,6 @@ function postScanAccount(
   },
 ): Account {
   if (isEmpty) {
-    (account as AlgorandAccount).algorandResources = {
-      nbAssets: account.subAccounts?.length ?? 0,
-    };
     account.operations = [];
     account.subAccounts = [];
   }
