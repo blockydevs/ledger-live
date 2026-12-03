@@ -14,7 +14,6 @@ import CustomLockScreenAssets from "./CustomLockScreenAssets";
 import RunLocalAppButton from "./RunLocalAppButton";
 import FeatureFlagsSettings from "./FeatureFlagsSettings";
 import CoinConfigSettings from "./CoinConfigSettings";
-import EnableLearnPageStagingUrlToggle from "./EnableLearnPageStagingUrlToggle";
 import EnableCountervaluesStagingToggle from "./EnableCountervaluesStagingToggle";
 import EnableMockServerTransportToggle from "./EnableMockServerTransportToggle";
 import OnboardingAppInstallDebugButton from "./OnboardingAppInstallDebug";
@@ -33,7 +32,6 @@ import EnvVariableOverride from "./EnvVariableOverride";
 import { MockAccountGeneratorSection } from "./GenerateMockAccounts";
 import AppJsonImporter from "./AppJsonImporter";
 import CustomLockScreenTester from "./CustomLockScreenTester";
-import ContactsDevTool from "./ContactsDevTool";
 import FeaturesAndFlowsDevTool from "./FeaturesAndFlowsDevTool";
 import AnalyticsConsentOptInDevTool from "./AnalyticsConsentOptInDevTool";
 import { AnalyticsConsentOptInDevScreen } from "./AnalyticsConsentOptInDevTool/AnalyticsConsentOptInDevScreen";
@@ -49,6 +47,8 @@ import DeviceIntentExecutorDevScreen from "./DeviceIntentExecutorDevTool/screens
 import DeviceSimulationDevTool from "./DeviceSimulationDevTool";
 import LargeScreenUpsellDevTool from "./LargeScreenUpsellDevTool";
 import { LargeScreenUpsellQa } from "LLD/features/LargeScreenUpsell";
+import { CustomLockScreenToolScreen } from "LLD/features/Settings/sections/CustomLockScreenToolScreen";
+import { PostOnboardingToolScreen } from "LLD/features/Settings/sections/postOnboardingTool/PostOnboardingToolScreen";
 
 const Default = () => {
   const { t } = useTranslation();
@@ -113,12 +113,6 @@ const Default = () => {
       <CoinConfigSettings />
       {__DEV__ && <EnvVariableOverride />}
       <Row
-        title={t("settings.developer.enableLearnStagingUrl")}
-        desc={t("settings.developer.enableLearnStagingUrlDesc")}
-      >
-        <EnableLearnPageStagingUrlToggle />
-      </Row>
-      <Row
         title={t("settings.developer.enableCountervaluesStaging")}
         desc={t("settings.developer.enableCountervaluesStagingDesc")}
       >
@@ -154,7 +148,6 @@ const Default = () => {
         </Row>
       )}
       <OpenDevToolsRow />
-      <ContactsDevTool />
       <FeaturesAndFlowsDevTool />
       <AnalyticsConsentOptInDevTool />
       <GenericAwarenessModalDevTool />
@@ -176,6 +169,8 @@ const SectionDeveloper = () => (
       <Route path="analytics-consent-opt-in-qa" element={<AnalyticsConsentOptInDevScreen />} />
       <Route path="generic-awareness-modal-qa" element={<GenericAwarenessModalDevScreen />} />
       <Route path="large-screen-upsell-qa" element={<LargeScreenUpsellQa />} />
+      <Route path="custom-lock-screen-qa" element={<CustomLockScreenToolScreen />} />
+      <Route path="post-onboarding-qa" element={<PostOnboardingToolScreen />} />
       <Route path="info-state-qa" element={<InfoStateDevScreen />} />
       <Route path="device-action-content-qa" element={<DeviceActionContentDevScreen />} />
       <Route path="device-intent-executor-qa" element={<DeviceIntentExecutorDevScreen />} />

@@ -167,7 +167,6 @@ const getFeatureFlagProperties = () => {
     );
     const lwmNotificationsOptInFlag = analyticsFeatureFlagMethod("lwmNotificationsOptIn");
     const lwmMyWalletDeviceListFlag = analyticsFeatureFlagMethod("lwmMyWalletDeviceList");
-    const deviceOnboardingFlag = analyticsFeatureFlagMethod("deviceOnboarding");
 
     const isBatch1Enabled =
       !!fetchAdditionalCoins?.enabled && fetchAdditionalCoins?.params?.batch === 1;
@@ -225,7 +224,6 @@ const getFeatureFlagProperties = () => {
       lwmAnalyticsConsentOnboarding,
       lwmNotificationsOptIn,
       lwmMyWalletDeviceList,
-      ...deviceOnboardingTraits(deviceOnboardingFlag),
     });
   })();
 };
@@ -279,6 +277,7 @@ const getMandatoryProperties = (store: AppStore) => {
   const notificationsOptInAttributes = getNotificationsOptInAttributes();
   const language = languageSelector(state);
   const abTests = getContentAbTestTracking(language);
+  const newSettings = analyticsFeatureFlagMethod?.("newSettings")?.enabled ?? false;
   return {
     ...(userIdStr ? { userId: userIdStr, braze_external_id: userIdStr } : {}),
     devModeEnabled,
@@ -288,6 +287,7 @@ const getMandatoryProperties = (store: AppStore) => {
     readOnlyMode,
     analyticsInfo,
     ab_tests: abTests,
+    newSettings,
     ...analyticsConsentOnboardingAttributes,
     ...notificationsOptInAttributes,
   };
@@ -520,7 +520,6 @@ const extraProperties = async (store: AppStore) => {
   const accountDetailFeature = analyticsFeatureFlagMethod?.("accountDetail");
   const accountDetail = accountDetailFeature?.enabled ?? false;
   const accountDetailAnalyticsBanner = isAccountDetailAnalyticsBannerEnabled(accountDetailFeature);
-  const newSettings = analyticsFeatureFlagMethod?.("newSettings")?.enabled ?? false;
   const recoverV2 = getRecoverV2Attribute(analyticsFeatureFlagMethod);
 
   return {
@@ -585,9 +584,9 @@ const extraProperties = async (store: AppStore) => {
     newReceive,
     accountDetail,
     accountDetailAnalyticsBanner,
-    newSettings,
     recoverV2,
     ...remoteABTestingAttributes,
+    ...deviceOnboardingTraits(analyticsFeatureFlagMethod?.("deviceOnboarding")),
   };
 };
 

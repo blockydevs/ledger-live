@@ -8,9 +8,8 @@ import type {
 import type { AssetManagementLabels } from "./copy/useAssetManagementLabels";
 import { useAssetManagementLabels } from "./copy/useAssetManagementLabels";
 import { ASSET_MANAGEMENT_ROW_IDS, type AssetManagementRowId } from "./logic/assetManagementRows";
-import { ASSET_MANAGEMENT_PLATFORM } from "./platform";
 import type { AssetManagementSettingsPort } from "./ports";
-import { getAssetManagementStateEvents } from "./tracking";
+import { trackAssetManagementToggle, trackManageHiddenTokens } from "./tracking";
 import { useAssetManagementSettingsPort } from "./useAssetManagementSettingsPort";
 
 type RowContext = Readonly<{
@@ -29,7 +28,10 @@ const ROW_BUILDERS: Readonly<
     trailing: {
       type: "toggle",
       value: values.hideEmptyTokenAccounts,
-      onToggle: value => setValue({ key: "hideEmptyTokenAccounts", value }),
+      onToggle: value => {
+        trackAssetManagementToggle("hideEmptyTokenAccounts", value);
+        setValue({ key: "hideEmptyTokenAccounts", value });
+      },
     },
   }),
 
@@ -39,7 +41,10 @@ const ROW_BUILDERS: Readonly<
     trailing: {
       type: "toggle",
       value: values.filterTokenOperationsZeroAmount,
-      onToggle: value => setValue({ key: "filterTokenOperationsZeroAmount", value }),
+      onToggle: value => {
+        trackAssetManagementToggle("filterTokenOperationsZeroAmount", value);
+        setValue({ key: "filterTokenOperationsZeroAmount", value });
+      },
     },
   }),
 
@@ -55,11 +60,14 @@ export function useAssetManagementViewModel({
   testID,
 }: AssetManagementProps): AssetManagementViewProps {
   const port = useAssetManagementSettingsPort();
-  const { values, hiddenTokens, showToken, onHiddenTokensClosed } = port;
+  const { hiddenTokens, showToken, onHiddenTokensClosed } = port;
   const labels = useAssetManagementLabels();
   const [isHiddenTokensOpen, setIsHiddenTokensOpen] = useState(false);
 
-  const openHiddenTokens = useCallback(() => setIsHiddenTokensOpen(true), []);
+  const openHiddenTokens = useCallback(() => {
+    trackManageHiddenTokens();
+    setIsHiddenTokensOpen(true);
+  }, []);
   const closeHiddenTokens = useCallback(() => {
     setIsHiddenTokensOpen(false);
     onHiddenTokensClosed?.();
@@ -87,16 +95,6 @@ export function useAssetManagementViewModel({
     [hiddenTokens, labels, showToken],
   );
 
-  const { hideEmptyTokenAccounts, filterTokenOperationsZeroAmount } = values;
-  const stateEvents = useMemo(
-    () =>
-      getAssetManagementStateEvents(
-        { hideEmptyTokenAccounts, filterTokenOperationsZeroAmount, isHiddenTokensOpen },
-        ASSET_MANAGEMENT_PLATFORM,
-      ),
-    [hideEmptyTokenAccounts, filterTokenOperationsZeroAmount, isHiddenTokensOpen],
-  );
-
   return {
     rows,
     hiddenTokens: {
@@ -107,7 +105,6 @@ export function useAssetManagementViewModel({
       groups,
       onClose: closeHiddenTokens,
     },
-    stateEvents,
     testID,
   };
 }

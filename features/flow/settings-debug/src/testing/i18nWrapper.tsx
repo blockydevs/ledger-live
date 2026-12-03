@@ -1,0 +1,73 @@
+import React from "react";
+import { I18nTestProvider } from "@shared/i18n/testing";
+import { DEBUG_ENTRIES, DEBUG_SECTIONS } from "../model/debugCatalog";
+
+const titlesOf = (nodes: readonly { id: string }[]) =>
+  Object.fromEntries(nodes.map(({ id }) => [id, id]));
+
+const resources = {
+  en: {
+    translation: {
+      settings: {
+        debug: {
+          userId: { title: "User ID", copied: "Copied" },
+          analyticsConsole: {
+            title: "Allow analytics console",
+            description: "Display and allow opening analytics console.",
+          },
+          themeToggle: {
+            title: "Theme toggle",
+            description: "Display a floating overlay to quickly switch themes.",
+          },
+          appJson: {
+            title: "Load app.json",
+            description: "Select an app.json file to import accounts and settings",
+            button: "Browse",
+            importing: "Importing...",
+            invalidFileType: "Invalid file type. Expected a .json file.",
+            importFailed: "Import failed: {{message}}",
+            success_one: "Imported {{count}} account successfully.",
+            success_other: "Imported {{count}} accounts successfully.",
+            failed_one: "{{count}} account could not be loaded.",
+            failed_other: "{{count}} accounts could not be loaded.",
+          },
+          recoverDeeplinks: {
+            title: "Ledger Recover deeplinks environment",
+            description:
+              'Enable the production mode of the Legacy Recover Feature Flag to have access to prod deeplinks, in dev or staging builds (current env is "{{environment}}")',
+            noEnvironment: "not set",
+          },
+          customLockScreen: {
+            device: "Device",
+            launch: "Test lock screen",
+            tester: "Custom lock-screen tester",
+            assets: "Graphical assets",
+          },
+          mockServerTransport: {
+            title: "Mock server transport",
+            description: "Connect to a device mock server instead of a physical device.",
+          },
+          postOnboarding: {
+            start: { button: "Start" },
+            onboardingDate: { setButton: "Set", resetButton: "Reset" },
+            recover: { button: "Apply" },
+          },
+          back: "Back",
+          layout: { grid: "Grid", list: "List" },
+          tags: { destructive: "Destructive" },
+          search: {
+            placeholder: "Search debug tools",
+            empty: "No debug tool matches your search",
+            category: "Category",
+          },
+          sections: titlesOf(DEBUG_SECTIONS),
+          entries: titlesOf(DEBUG_ENTRIES),
+        },
+      },
+    },
+  },
+};
+
+export function I18nWrapper({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <I18nTestProvider resources={resources}>{children}</I18nTestProvider>;
+}

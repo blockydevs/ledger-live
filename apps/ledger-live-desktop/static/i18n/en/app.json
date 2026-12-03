@@ -1483,27 +1483,6 @@
     }
   },
   "accounts": {
-    "title": "Accounts",
-    "noResultFound": "No accounts found.",
-    "order": {
-      "name|asc": "Name A-Z",
-      "name|desc": "Name Z-A",
-      "balance|asc": "Lowest Balance",
-      "balance|desc": "Highest Balance"
-    },
-    "range": {
-      "day": "Day",
-      "week": "Week",
-      "month": "Month",
-      "year": "Year",
-      "all": "All"
-    },
-    "optionsMenu": {
-      "title": "Options",
-      "exportOperations": "Export operation history",
-      "exportToMobile": "Export to mobile",
-      "ledgerSync": "Sync accounts"
-    },
     "contextMenu": {
       "receive": "Receive",
       "send": "Send",
@@ -2736,7 +2715,7 @@
   "receiveAddress": {
     "title": "Receive {{asset}}",
     "networkHelp": {
-      "description": "Select the same network you're using to send your {{asset}}. <0>Learn more</0>",
+      "description": "Select the same network {{asset}} will be sent on. <0>Learn more</0>",
       "title": "How to select the network?",
       "choose": "{{currencyName}} exists on several networks, and they aren't interchangeable. Select the same network {{currencyName}} will be sent on. Choosing the wrong network may result in a permanent loss of funds.",
       "testAmount": "If you're unsure, consider sending a small test amount first."
@@ -2784,6 +2763,8 @@
       "tronInactiveAccount": "Send at least 0.1 TRX to this address first to activate it.",
       "tezosDelegation": "Funds received on a delegated account are added to the staked amount. Choose another account if you want to avoid this.",
       "zcashPrivateNotEnabled": "Private (shielded) receiving isn't enabled on this account yet. Enable it from the account page to get a private address.",
+      "hederaTokenAssociation": "In order to receive HTS tokens, your account needs to be associated. If you did not already associate your account with the HTS token that you want to receive, start the token association flow.",
+      "hederaTokenAssociationAction": "Associate token",
       "unverifiableAddress": "Your Ledger device can't display this address. Check it on the explorer before sharing it.",
       "learnMore": "Learn more"
     },
@@ -3088,10 +3069,8 @@
     },
     "sponsoredRentSignature": {
       "title": "Approve network fees sponsoring",
-      "strategy": "Energy rental - {{provider}}",
       "crafting": "Preparing energy rental…",
       "submitting": "Submitting energy rental payment…",
-      "feeLabel": "Rental fee",
       "terms": "By signing this transaction, you agree to <0>{{provider}}'s Terms and Conditions</0>."
     },
     "sponsoredTransferSignature": {
@@ -5685,6 +5664,7 @@
       "notifications": "Notifications",
       "privacy": "Privacy",
       "about": "About",
+      "developer": "Developer",
       "debug": "Debug"
     },
     "assetManagement": {
@@ -5853,18 +5833,213 @@
       "mevProtectionDesc": "Enable MEV Protection for more reliable transactions.",
       "mevProtectionLearnMore": "Privacy notice"
     },
+    "developerSection": {
+      "developerMode": {
+        "title": "Developer mode",
+        "description": "Show developer and testnet apps in My Ledger."
+      },
+      "allowDebugApps": {
+        "title": "Allow debug apps",
+        "description": "Display and allow opening debug tagged platform apps."
+      },
+      "allowExperimentalApps": {
+        "title": "Allow experimental apps",
+        "description": "Display and allow opening experimental tagged platform apps."
+      },
+      "mockAppUpdate": {
+        "title": "Mock app update",
+        "description": "Display available app update in My Ledger, it will reinstall the same app version"
+      },
+      "catalogProvider": {
+        "title": "Set the catalog apps provider",
+        "description": "Apps catalog used by Ledger Wallet",
+        "production": "Production",
+        "custom": "Custom",
+        "placeholder": "https://…",
+        "apply": "Apply",
+        "checking": "Checking…",
+        "invalid": "No apps found at this URL",
+        "valid": "This catalog serves apps"
+      },
+      "enablePlatformDevTools": {
+        "title": "Enable platform dev tools",
+        "description": "Enable opening platform apps dev tools window"
+      },
+      "exchangeDevMode": {
+        "title": "Exchange dev mode",
+        "description": "Add exchange provider's info"
+      },
+      "exchangeProviderInfo": {
+        "title": "Exchange provider info",
+        "description": "Paste the provider's info in CAL format, then apply it",
+        "placeholder": "Provider info (CAL format)",
+        "apply": "Apply"
+      },
+      "exchangeTestPartnerMode": {
+        "title": "Exchange in Test Partner Mode",
+        "description": "Enable use of the partner stage public key"
+      }
+    },
     "debug": {
       "userId": {
         "title": "User ID",
         "copied": "Copied"
       },
+      "jsEngine": {
+        "title": "JS Engine"
+      },
       "analyticsConsole": {
-        "title": "Allow Analytics Console",
+        "title": "Allow analytics console",
         "description": "Display and allow opening analytics console."
       },
       "themeToggle": {
-        "title": "Theme Toggle",
+        "title": "Theme toggle",
         "description": "Display a floating overlay to quickly switch themes."
+      },
+      "appJson": {
+        "title": "Load app.json",
+        "description": "Select an app.json file to import accounts and settings",
+        "button": "Browse",
+        "importing": "Importing...",
+        "invalidFileType": "Invalid file type. Expected a .json file.",
+        "importFailed": "Import failed: {{message}}",
+        "success_one": "Imported {{count}} account successfully.",
+        "success_other": "Imported {{count}} accounts successfully.",
+        "failed_one": "{{count}} account could not be loaded.",
+        "failed_other": "{{count}} accounts could not be loaded."
+      },
+      "recoverDeeplinks": {
+        "title": "Ledger Recover deeplinks environment",
+        "description": "Enable the production mode of the Legacy Recover Feature Flag to have access to prod deeplinks, in dev or staging builds (current env is \"{{environment}}\")",
+        "noEnvironment": "not set"
+      },
+      "customLockScreen": {
+        "device": "Device",
+        "tester": "Custom lock-screen tester",
+        "launch": "Test lock screen",
+        "assets": "Graphical assets"
+      },
+      "mockServerTransport": {
+        "title": "Mock server transport",
+        "description": "Enable the Device Management Kit mock server transport to connect to a device mock server instead of a physical device. Uses the shared mock server unless MOCK_SERVER_TRANSPORT_URL points elsewhere. Requires an app restart to take effect."
+      },
+      "postOnboarding": {
+        "devices": {
+          "stax": "Stax",
+          "europa": "Europa",
+          "apex": "Apex"
+        },
+        "groups": {
+          "start": "Start",
+          "onboardingDate": "Onboarding date",
+          "hub": "Hub",
+          "recover": "Ledger Recover"
+        },
+        "start": {
+          "title": "Test {{device}} post onboarding",
+          "description": "Opens the post onboarding hub with the {{device}} actions.",
+          "mockTitle": "Test {{device}} post onboarding (mock)",
+          "mockDescription": "Opens the post onboarding hub with mock {{device}} actions.",
+          "button": "Start"
+        },
+        "onboardingDate": {
+          "setTitle": "Set onboardingDate to today",
+          "current": "Current: {{date}}",
+          "none": "null",
+          "setButton": "Set",
+          "resetTitle": "Reset onboardingDate",
+          "resetDescription": "Clears onboardingDate to test the legacy backfill on next launch.",
+          "resetButton": "Reset"
+        },
+        "openHub": {
+          "title": "Open post onboarding hub",
+          "description": "Opens the hub with the current post onboarding state."
+        },
+        "recover": {
+          "noSubscription": {
+            "title": "Recover - No subscription",
+            "description": "Sets the Recover local state to no subscription."
+          },
+          "inProgress": {
+            "title": "Recover - In progress",
+            "description": "Sets the Recover local state to a backup in progress."
+          },
+          "complete": {
+            "title": "Recover - Complete",
+            "description": "Sets the Recover local state to a completed backup."
+          },
+          "button": "Apply"
+        }
+      },
+      "back": "Back",
+      "layout": {
+        "grid": "Grid",
+        "list": "List"
+      },
+      "tags": {
+        "destructive": "Destructive"
+      },
+      "search": {
+        "placeholder": "Search debug tools",
+        "empty": "No debug tool matches your search",
+        "category": "Category"
+      },
+      "sections": {
+        "devtools": "Devtools",
+        "featuresAndFlows": "Features and flows",
+        "configuration": "Configuration",
+        "connectivity": "Connectivity",
+        "debugging": "Debugging",
+        "information": "Information",
+        "performance": "Performance",
+        "generators": "Generators and destructors"
+      },
+      "entries": {
+        "devTools": "DevTools",
+        "swap": "Swap",
+        "snackbars": "Snackbars",
+        "tooltip": "Tooltip",
+        "termsOfUse": "Terms of use",
+        "transactionsAlerts": "Transactions alerts",
+        "startTour": "Start tour",
+        "lottie": "Lotties",
+        "videos": "Videos",
+        "swiper": "Swiper",
+        "queuedDrawers": "Successive drawers",
+        "payContactSuccess": "Pay contact success",
+        "sendSuccess": "Send success",
+        "deviceIntentExecutor": "Device Intent Executor",
+        "deviceOnboarding": "Device onboarding",
+        "osUpdates": "OS updates",
+        "firmwareUpdate": "Firmware update",
+        "installSetOfApps": "Install set of apps",
+        "largeScreenUpsell": "Large-screen upsell",
+        "customLockScreen": "Custom lock-screen",
+        "postOnboarding": "Post-onboarding",
+        "productTour": "Product tour",
+        "contentCards": "Content cards",
+        "analyticsConsentQa": "Analytics consent QA",
+        "notificationsPromptQa": "Notifications prompt QA",
+        "playground": "Playground",
+        "moreFeatures": "More features",
+        "featureFlags": "Feature flags",
+        "env": "Environment variables",
+        "coinConfig": "Coin config",
+        "deviceSimulation": "Device simulation",
+        "moreConfiguration": "More configuration",
+        "mockServer": "Mock server",
+        "httpTransport": "HTTP transport",
+        "logs": "Logs",
+        "applicationState": "Application state",
+        "network": "Network connectivity",
+        "crashes": "Crashes",
+        "storageMigration": "Storage migration",
+        "bluetoothAndLocation": "Bluetooth and location",
+        "cameraPermission": "Camera permission",
+        "startupPerformance": "Startup performance",
+        "mockAccounts": "Mock accounts",
+        "mockAccountsByType": "Mock accounts by type",
+        "moreGenerators": "More generators and destructors"
       }
     },
     "developer": {
@@ -6053,32 +6228,6 @@
           "backupDone": "Backup done"
         }
       },
-      "contactsDevTool": {
-        "title": "Contacts Dev Tool",
-        "description": "Toggle Contacts rollout settings for desktop (lwdContacts feature flag).",
-        "mainFeatureToggle": "Main Feature Toggle",
-        "featureParameters": "Feature Parameters",
-        "eligibleAddressFamilies": "Eligible address families",
-        "customFamiliesHint": "Comma-separated families for custom multi-family testing.",
-        "customFamiliesPlaceholder": "evm, stellar, aptos",
-        "apply": "Apply",
-        "newBadge": "New badge",
-        "excludedCurrencyIds": "Excluded currency IDs",
-        "excludedCurrencyIdsPlaceholder": "e.g. ethereum, bitcoin",
-        "contactsData": "Contacts data",
-        "loadPopulatedContacts": "Load populated contacts",
-        "loadFromSendHistory": "Load contacts from send history",
-        "resetContacts": "Reset contacts",
-        "resetOverride": "Reset override",
-        "showJson": "Show JSON",
-        "hideJson": "Hide JSON",
-        "featureIntroduction": {
-          "title": "Feature introduction",
-          "label": "Show Contacts feature introduction",
-          "dismissed": "Dismissed — turn on to show the intro again on Contacts.",
-          "willShow": "Will show on Contacts until dismissed."
-        }
-      },
       "deviceSimulationDevTool": {
         "title": "Device simulation (QA)",
         "description": "Simulate device history to test Nano-user upsell surfaces without physical devices.",
@@ -6155,8 +6304,6 @@
       },
       "runLocalAppDeleteButton": "Delete",
       "runLocalAppOpenButton": "Open",
-      "enableLearnStagingUrl": "Learn page staging URL",
-      "enableLearnStagingUrlDesc": "Enable the staging URL for the learn page.",
       "enableCountervaluesStaging": "Countervalues API staging",
       "enableCountervaluesStagingDesc": "Use the staging countervalues API instead of production.",
       "enableMockServerTransport": "Mock server transport",
@@ -7901,7 +8048,7 @@
       "description": "Please check your internet connection and try again."
     },
     "NotEnoughTransferAmount": {
-      "title": "A minimum of 1 ICP is required to stake into a neuron."
+      "title": "The amount is below the minimum stake of a neuron."
     },
     "UnstakeNotEnoughStakedBalanceLeft": {
       "title": "If you unstake more than {{maxAmount}}, your total stake of {{totalAmount}} will be unstaked",
@@ -9183,11 +9330,11 @@
     },
     "ICPSplitNotAllowed": {
       "title": "Amount outside the range this neuron can split",
-      "description": "Both the original neuron and the new one must keep at least 1 ICP staked, plus the network fee on the amount moved."
+      "description": "Both the original neuron and the new one must keep at least the minimum stake, plus the network fee on the amount moved."
     },
     "ICPSpawnNotAllowed": {
       "title": "Cannot spawn from this neuron",
-      "description": "A neuron that is already spawning cannot spawn again, and the maturity spawned has to leave at least 1 ICP after the network's maturity adjustment. Sync your neurons to see their current state."
+      "description": "A neuron that is already spawning cannot spawn again, and the maturity spawned has to leave at least the minimum stake after the network's maturity adjustment. Sync your neurons to see their current state."
     },
     "ICPStakeMaturityNotAllowed": {
       "title": "Cannot stake this neuron's maturity",
@@ -9225,17 +9372,25 @@
       "title": "Cannot disburse this neuron",
       "description": "A neuron can be disbursed once it has fully dissolved and its stake is more than the network fee. Sync your neurons to see their current state."
     },
+    "ICPFeeChanged": {
+      "title": "The network fee has changed",
+      "description": "The transfer fee changed after this transaction was prepared. Go back and review it again."
+    },
+    "IcpInvalidConfigError": {
+      "title": "Internet Computer is unavailable right now",
+      "description": "The app received an invalid Internet Computer configuration. Please retry later or contact Ledger Support."
+    },
     "ICPTooManyHotKeys": {
       "title": "Hot key limit reached",
       "description": "A neuron can hold at most {{max}} hot keys. Remove one to add another."
     },
     "ICPTopUpBelowMinimumStake": {
       "title": "Top-up too small",
-      "description": "A neuron's balance has to reach 1 ICP after a top-up. As of the last sync this neuron needs at least {{missing}} ICP more. A smaller transfer settles in the neuron's account but is not counted until a later top-up reaches the minimum."
+      "description": "A neuron's balance has to reach the minimum stake after a top-up. As of the last sync this neuron needs at least {{missing}} ICP more. A smaller transfer settles in the neuron's account but is not counted until a later top-up reaches the minimum."
     },
     "ICPStakeNotRefreshed": {
       "title": "Stake transferred, neuron not updated",
-      "description": "The ICP was transferred to the neuron's account, but Internet Computer governance refused to update the neuron from it. {{reason}} Nothing is lost: the amount stays in the neuron's account and counts toward the next top-up that brings the balance to at least 1 ICP. Ledger Live cannot see it there yet, so the amount field still asks for the full shortfall the last sync shows."
+      "description": "The ICP was transferred to the neuron's account, but Internet Computer governance refused to update the neuron from it. {{reason}} Nothing is lost: the amount stays in the neuron's account and counts toward the next top-up that brings the balance to at least the minimum stake. Ledger Live cannot see it there yet, so the amount field still asks for the full shortfall the last sync shows."
     },
     "ICPStakeMemoNotRecoverable": {
       "title": "Cannot top up this neuron",
@@ -11712,7 +11867,7 @@
         "advanced": {
           "title": "Advanced",
           "split": "Split this neuron into two",
-          "splitTooltip": "Both the original and the new neuron must keep at least the minimum stake of 1 ICP.",
+          "splitTooltip": "Both the original and the new neuron must keep at least the minimum stake.",
           "splitAction": "Split neuron"
         }
       },

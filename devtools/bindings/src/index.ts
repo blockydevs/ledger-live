@@ -16,6 +16,7 @@ export type {
 export { useDeviceOnboardingToolProps } from "./useDeviceOnboardingToolProps";
 export type { UseDeviceOnboardingToolPropsInput } from "./useDeviceOnboardingToolProps";
 export { useAccountBalanceToolProps } from "./useAccountBalanceToolProps";
+export { useAccountStakingToolProps } from "./useAccountStakingToolProps";
 export { useAccountReceiveToolProps } from "./useAccountReceiveToolProps";
 export { useAccountStatusToolProps } from "./useAccountStatusToolProps";
 export { useAccountOperationToolProps } from "./useAccountOperationToolProps";
@@ -71,3 +72,5 @@ export type {
 } from "./useAccountDiscoveryToolState";
 export { AccountRedactionProvider, useAccountRedaction } from "./accountRedaction";
 export type { AccountRedaction } from "./accountRedaction";
+export { useContactsToolProps } from "./useContactsToolProps";
+export type { ContactsToolHost, ContactsToolSendHistoryAccounts } from "./useContactsToolProps";

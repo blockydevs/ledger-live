@@ -21,8 +21,8 @@ export function AddressActions({ actions }: AddressActionsProps) {
   const isHintOpen = !!verifyHint;
 
   const tiles: Tile[] = [];
-  if (share) tiles.push({ id: "share", icon: Share, ...share, disabled });
   if (copy) tiles.push({ id: "copy", icon: copy.hasCopied ? Check : Copy, ...copy, disabled });
+  if (share) tiles.push({ id: "share", icon: Share, ...share, disabled });
   if (verify) {
     tiles.push({
       id: "verify",

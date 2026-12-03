@@ -1,8 +1,11 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useOpenLink, useUrlLocalizer } from "@shared/linking";
+import { useOperationStatus } from "@shared/observability-operations-react";
 import type { UseVerifyAddressExecutorViewModelParams } from "../../hooks/useVerifyAddressExecutorViewModel";
 import { canVerifyOnDevice } from "../../logic/canVerifyOnDevice";
+import { RECEIVE_ADDRESS_OPERATION } from "../../logic/receiveOperations";
 import { splitAddress } from "../../logic/splitAddress";
+import { toReceiveAddressOperationStatus } from "../../logic/toReceiveAddressOperationStatus";
 import { RECEIVE_URLS } from "../../urls";
 import type { ReceiveAddressProps } from "./ReceiveAddress.types";
 import type { ReceiveAddressViewProps } from "./ReceiveAddressView.types";
@@ -104,6 +107,9 @@ export function useReceiveAddressViewModel({
     selected,
     copy,
     onOpenUrl: openSupportUrl,
+    onResolveGate,
+    refreshGate,
+    tracking,
   });
   const { helpCard, helpPanel } = useReceiveAddressHelp({
     copy,
@@ -140,17 +146,20 @@ export function useReceiveAddressViewModel({
     () => (serviceStatus && actions.verifyHint ? { ...actions, verifyHint: undefined } : actions),
     [serviceStatus, actions],
   );
+  const isAssociationGate =
+    data.type === "activationRequired" && familyConfig?.activationMethod === "association";
+  const [hadAssociationGate, setHadAssociationGate] = useState(isAssociationGate);
+  if (isAssociationGate && !hadAssociationGate) setHadAssociationGate(true);
   // An incident, the help or the memo covers the screen: closing it shows the screen again.
   // The device verification hides the desktop dialog.
   const isScreenVisible = isGateVisible && !memoPanel && !verification;
   useReceiveAddressPageEvent({
-    shown: isScreenVisible ? (selected?.address ?? gate?.type) : undefined,
+    shown: isScreenVisible ? selected?.address : undefined,
     verificationExits,
     isVerified,
     isVerifyPopoverDisplayed: !!shownActions.verifyHint,
     canVerifyOnDevice: canVerifyOnDevice(selected?.verification),
-    isTokenAssociationRequired:
-      data.type === "activationRequired" && familyConfig?.activationMethod === "association",
+    isTokenAssociationRequired: isAssociationGate || hadAssociationGate,
     tracking,
   });
 
@@ -197,6 +206,24 @@ export function useReceiveAddressViewModel({
           },
         }
       : undefined;
+
+  useOperationStatus(
+    RECEIVE_ADDRESS_OPERATION,
+    toReceiveAddressOperationStatus({
+      data,
+      isSanctioned: sanctioned !== undefined,
+      isAddressShown: address !== undefined,
+      isCovered: serviceStatus !== undefined || helpPanel !== undefined,
+    }),
+    {
+      attributes: {
+        currency_id: assetId,
+        network_id: network?.id,
+        source,
+        service_incident: serviceIncidents?.length ? true : undefined,
+      },
+    },
+  );
 
   return {
     isLoading: data.type === "loading" || (!!picked && sanctionStatus === "checking"),

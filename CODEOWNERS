@@ -113,6 +113,7 @@ apps/ledger-live-mobile/src/mvvm/features/Receive/       @ledgerhq/wallet-xp
 apps/ledger-live-mobile/src/screens/ReceiveFunds/        @ledgerhq/wallet-xp
 
 # Wallet — Contacts
+domain/entity/account-staking/                           @ledgerhq/wallet-xp
 domain/entity/contact/                                   @ledgerhq/wallet-xp
 domain/entity/card-asset-mapping/                            @ledgerhq/wallet-xp
 features/platform/contacts/                               @ledgerhq/wallet-xp
@@ -209,6 +210,7 @@ devtools/app-toggles/                                    @ledgerhq/wallet-xp
 devtools/modular-drawer/                                 @ledgerhq/wallet-xp
 devtools/crypto-assets-list/                             @ledgerhq/wallet-xp
 devtools/wallet-features/                                @ledgerhq/wallet-xp
+devtools/contacts/                                       @ledgerhq/wallet-xp
 
 # Platform — desktop mvvm overrides (override WXP mvvm catch-all)
 apps/ledger-live-desktop/src/mvvm/features/AppBlockers/  @ledgerhq/platform
@@ -280,8 +282,7 @@ features/flow/large-screen-upsell/                       @ledgerhq/engagement
 domain/entity/analytics-consent/                         @ledgerhq/engagement
 features/flow/analytics-consent/                         @ledgerhq/engagement
 features/flow/lazy-onboarding-banner/                    @ledgerhq/engagement
-features/flow/device-onboarding-reconnect/               @ledgerhq/engagement
-features/flow/device-onboarding-update-offer/            @ledgerhq/engagement
+features/flow/device-onboarding/                         @ledgerhq/engagement
 shared/ui-glow/                                          @ledgerhq/engagement
 shared/ui-karaoke/                                       @ledgerhq/engagement
 
@@ -368,6 +369,8 @@ libs/live-signer-icp/                                                    @ledger
 libs/transaction-observability/                                           @ledgerhq/ptx
 features/flow/pay-card-auth/                                             @ledgerhq/ptx
 features/flow/predictions/                                               @ledgerhq/ptx
+domain/entity/earn-position/                                             @ledgerhq/ptx
+domain/api/earn-positions/                                               @ledgerhq/ptx
 features/platform/card/                                                  @ledgerhq/ptx
 features/platform/intent-hyperliquid-sign/                               @ledgerhq/ptx
 libs/live-signer-hyperliquid/                                            @ledgerhq/ptx
@@ -376,6 +379,7 @@ domain/entity/predictions/                                               @ledger
 devtools/predictions/                                                    @ledgerhq/ptx
 domain/api/card-management/                                              @ledgerhq/ptx
 /shared/api-services/src/services/card/                                  @ledgerhq/ptx
+/shared/api-services/src/services/earn/                                  @ledgerhq/ptx
 apps/ledger-live-desktop/src/renderer/components/ProviderIcon/       					@ledgerhq/ptx
 apps/ledger-live-desktop/src/renderer/components/WebPTXPlayer/       					@ledgerhq/ptx
 apps/ledger-live-desktop/src/renderer/modals/Platform/               					@ledgerhq/ptx
@@ -508,8 +512,6 @@ libs/ledger-live-common/src/device/                                @ledgerhq/liv
 libs/ledger-live-common/src/deviceSDK/                             @ledgerhq/live-devices
 libs/device-core/                                                  @ledgerhq/live-devices
 features/platform/device-onboarding/                               @ledgerhq/engagement
-features/flow/device-onboarding-setup-info/                        @ledgerhq/engagement
-features/flow/device-onboarding-setup-stage/                       @ledgerhq/engagement
 features/platform/device-onboarding-analytics/                     @ledgerhq/engagement
 features/platform/device-intent/                                   @ledgerhq/live-devices
 features/platform/device-action-content/                           @ledgerhq/live-devices
@@ -727,6 +729,9 @@ mise.toml                                             @ledgerhq/platform
 .cursor/                                       @ledgerhq/platform
 .github/copilot-instructions.md                @ledgerhq/platform
 .koda/                                         @ledgerhq/platform
+.koda/plans/lumen-upgrade.ts                   @ledgerhq/design-language-system
+.koda/lumen/                                   @ledgerhq/design-language-system @ledgerhq/platform
+.koda/lumen/bump.mjs                           @ledgerhq/design-language-system
 /CLAUDE.md                                     @ledgerhq/platform
 /docs/                                         @ledgerhq/platform
 /AGENTS.md                                     @ledgerhq/platform

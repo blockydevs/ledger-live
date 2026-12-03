@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { isOpenableMenu } from "@features/flow-settings-debug";
 import { useIsSettingsHomeEnabled } from "@features/flow-settings/native";
 import { useTranslation } from "~/context/Locale";
 import { useTheme } from "styled-components/native";
@@ -19,6 +20,8 @@ import DebugDeviceIntentExecutor from "~/screens/Settings/Debug/Features/DeviceI
 import DebugEnv from "~/screens/Settings/Debug/Configuration/DebugEnv";
 import DeviceSimulationDevToolScreen from "~/screens/Settings/Debug/Configuration/DeviceSimulationDevTool";
 import DebugLargeScreenUpsell from "LLM/features/LargeScreenUpsell/Debug";
+import { CustomLockScreenToolScreen } from "LLM/features/Settings/sections/debug/CustomLockScreenToolScreen";
+import { PostOnboardingToolScreen } from "LLM/features/Settings/sections/debug/PostOnboardingTool/PostOnboardingToolScreen";
 import DebugOsUpdateOrchestrator from "LLM/features/OsUpdate/Debug";
 import DebugOsUpdates from "LLM/features/OsUpdate/Debug/OsUpdatesDebugHub";
 import DebugOsUpdateGallery from "LLM/features/OsUpdate/Debug/Gallery";
@@ -37,7 +40,6 @@ import DebugInstallSetOfApps from "~/screens/Settings/Debug/Features/InstallSetO
 import DebugPerformance from "~/screens/Settings/Debug/Performance";
 import DebugLogs from "~/screens/Settings/Debug/Debugging/Logs";
 import DebugLottie from "~/screens/Settings/Debug/Features/Lottie";
-import DebugContacts from "~/screens/Settings/Debug/Debugging/Contacts";
 import DebugDevTools from "LLM/features/DevTools/screens/DevToolsScreen";
 import DebugDeviceOnboarding from "LLM/features/DeviceOnboarding/Debug";
 import DebugNetwork from "~/screens/Settings/Debug/Debugging/Network";
@@ -107,6 +109,8 @@ import Q2WalletV4TourScreenDebug from "LLM/features/Q2WalletV4Tour/Debug";
 import Q3WalletV4TourScreenDebug from "LLM/features/Q3WalletV4Tour/Debug";
 import { SettingsHomeScreen } from "LLM/features/Settings/screens/SettingsHomeScreen";
 import { SettingsSectionScreen } from "LLM/features/Settings/screens/SettingsSectionScreen";
+import { useSettingsLabels } from "@features/flow-settings";
+import { withNewSettings } from "LLM/features/Settings/screens/legacySettingsScreen";
 import { UnmountOnBlur } from "./utils/UnmountOnBlur";
 
 const Stack = createNativeStackNavigator<SettingsNavigatorStackParamList>();
@@ -116,6 +120,50 @@ const unmountOnBlur = ({ children }: { children: React.ReactNode }) => (
 );
 
 const renderHelpButton = () => <HelpButton />;
+
+type LegacySettingsScreen = Readonly<{
+  name:
+    | ScreenName.GeneralSettings
+    | ScreenName.AccountsSettings
+    | ScreenName.AboutSettings
+    | ScreenName.NotificationsSettings
+    | ScreenName.HelpSettings;
+  component: React.ComponentType;
+  legacyTitleKey: string;
+  /** Title once the new Settings are on, for the screens that stay in place (Help). */
+  newTitleKey?: string;
+  layout?: typeof unmountOnBlur;
+}>;
+
+const LEGACY_SETTINGS_SCREENS: readonly LegacySettingsScreen[] = [
+  {
+    name: ScreenName.GeneralSettings,
+    component: withNewSettings(GeneralSettings, "general"),
+    legacyTitleKey: "settings.display.title",
+    layout: unmountOnBlur,
+  },
+  {
+    name: ScreenName.AccountsSettings,
+    component: withNewSettings(AccountsSettings, "accounts"),
+    legacyTitleKey: "settings.accounts.title",
+  },
+  {
+    name: ScreenName.AboutSettings,
+    component: withNewSettings(AboutSettings, "about"),
+    legacyTitleKey: "settings.about.title",
+  },
+  {
+    name: ScreenName.NotificationsSettings,
+    component: withNewSettings(NotificationsSettings, "notifications"),
+    legacyTitleKey: "settings.notifications.title",
+  },
+  {
+    name: ScreenName.HelpSettings,
+    component: withNewSettings(HelpSettings, "help"),
+    legacyTitleKey: "settings.help.header",
+    newTitleKey: "myWallet.help.title",
+  },
+];
 
 export default function SettingsNavigator() {
   const { t } = useTranslation();
@@ -128,6 +176,7 @@ export default function SettingsNavigator() {
     () => ({ ...getStackNavigationConfigV4(lumenTheme), headerLeft: undefined }),
     [lumenTheme],
   );
+  const settingsLabels = useSettingsLabels();
 
   return (
     <Stack.Navigator screenOptions={stackNavConfig}>
@@ -143,24 +192,35 @@ export default function SettingsNavigator() {
       <Stack.Screen
         name={ScreenName.SettingsSection}
         component={SettingsSectionScreen}
-        options={({ route }) => ({
-          ...settingsNavConfig,
-          title: t(`settings.sections.${route.params.section}`),
-        })}
+        options={({ route }) => {
+          const { section, debugSection } = route.params;
+          return {
+            ...settingsNavConfig,
+            title:
+              section === "debug" && isOpenableMenu(debugSection, "mobile")
+                ? t(`settings.debug.sections.${debugSection}`)
+                : settingsLabels.sections[section],
+          };
+        }}
       />
+      {LEGACY_SETTINGS_SCREENS.map(({ name, component, legacyTitleKey, newTitleKey, layout }) => (
+        <Stack.Screen
+          key={name}
+          name={name}
+          component={component}
+          layout={layout}
+          options={
+            isSettingsHomeEnabled
+              ? { ...settingsNavConfig, title: newTitleKey ? t(newTitleKey) : "" }
+              : { title: t(legacyTitleKey) }
+          }
+        />
+      ))}
       <Stack.Screen
         name={ScreenName.CountervalueSettings}
         component={CountervalueSettings}
         options={{
           title: t("settings.display.counterValue"),
-        }}
-      />
-      <Stack.Screen
-        name={ScreenName.GeneralSettings}
-        component={GeneralSettings}
-        layout={unmountOnBlur}
-        options={{
-          title: t("settings.display.title"),
         }}
       />
       <Stack.Screen
@@ -171,34 +231,6 @@ export default function SettingsNavigator() {
           headerStyle: {
             backgroundColor: colors.neutral.c00,
           },
-        }}
-      />
-      <Stack.Screen
-        name={ScreenName.AccountsSettings}
-        component={AccountsSettings}
-        options={{
-          title: t("settings.accounts.title"),
-        }}
-      />
-      <Stack.Screen
-        name={ScreenName.AboutSettings}
-        component={AboutSettings}
-        options={{
-          title: t("settings.about.title"),
-        }}
-      />
-      <Stack.Screen
-        name={ScreenName.NotificationsSettings}
-        component={NotificationsSettings}
-        options={{
-          title: t("settings.notifications.title"),
-        }}
-      />
-      <Stack.Screen
-        name={ScreenName.HelpSettings}
-        component={HelpSettings}
-        options={{
-          title: t("settings.help.header"),
         }}
       />
       <Stack.Screen
@@ -447,6 +479,18 @@ export default function SettingsNavigator() {
         }}
       />
       <Stack.Screen
+        name={ScreenName.DebugCustomLockScreen}
+        component={CustomLockScreenToolScreen}
+        options={{ title: t("settings.debug.entries.customLockScreen") }}
+      />
+      <Stack.Screen
+        name={ScreenName.DebugPostOnboarding}
+        component={PostOnboardingToolScreen}
+        options={{
+          title: t("settings.debug.entries.postOnboarding"),
+        }}
+      />
+      <Stack.Screen
         name={ScreenName.DebugOsUpdates}
         component={DebugOsUpdates}
         options={{
@@ -493,13 +537,6 @@ export default function SettingsNavigator() {
         component={DebugPlayground}
         options={{
           title: "Playground",
-        }}
-      />
-      <Stack.Screen
-        name={ScreenName.DebugContacts}
-        component={DebugContacts}
-        options={{
-          title: "Contacts",
         }}
       />
       <Stack.Screen
