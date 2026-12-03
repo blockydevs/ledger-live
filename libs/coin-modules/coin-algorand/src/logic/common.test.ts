@@ -1,4 +1,13 @@
-import { ALGORAND_MIN_ACCOUNT_BALANCE, computeMinimumBalance, isAsaAsset } from "./common";
+import {
+  ALGORAND_MIN_ACCOUNT_BALANCE,
+  computeMinimumBalance,
+  decodeNote,
+  isAsaAsset,
+} from "./common";
+
+function toBase64(bytes: number[] | string): string {
+  return Buffer.from(bytes).toString("base64");
+}
 
 describe("ALGORAND_MIN_ACCOUNT_BALANCE", () => {
   it("should be 100000 microAlgos (0.1 ALGO)", () => {
@@ -39,5 +48,29 @@ describe("isAsaAsset", () => {
     [{ type: "native" }, false],
   ])("classifies %j as ASA: %s", (asset, expected) => {
     expect(isAsaAsset(asset)).toBe(expected);
+  });
+});
+
+describe("decodeNote", () => {
+  it.each([
+    ["ASCII text", "invoice 42"],
+    ["multibyte text", "zażółć 🚀"],
+    ["line breaks and tabs", "line 1\n\tline 2\r\n"],
+  ])("decodes a note with %s", (_, text) => {
+    expect(decodeNote(toBase64(text))).toBe(text);
+  });
+
+  it.each([
+    ["invalid UTF-8 (msgpack)", [0x81, 0xa1, 0x61, 0xa1, 0x62]],
+    ["NUL bytes", [0, 0, 0, 0, 0, 0, 0, 5]],
+    ["control characters (protobuf)", [0x08, 0x01]],
+    ["the DEL character", [0x61, 0x7f]],
+    ["a C1 control character", [0x61, 0xc2, 0x85]],
+  ])("keeps a binary note with %s in base64", (_, bytes) => {
+    expect(decodeNote(toBase64(bytes))).toBe(toBase64(bytes));
+  });
+
+  it.each([undefined, ""])("gives no note for %j", note => {
+    expect(decodeNote(note)).toBeUndefined();
   });
 });

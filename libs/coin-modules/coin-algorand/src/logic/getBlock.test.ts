@@ -199,7 +199,7 @@ describe("getBlock", () => {
       address: ALICE,
       asset: USDC,
       ledgerOpType: "OPT_IN",
-      memo: "b3B0LWlu",
+      memo: "opt-in",
     });
   });
   it("does not add an OPT_IN operation to a zero clawback self-transfer", async () => {
@@ -326,7 +326,7 @@ describe("getBlock", () => {
 
     expect(transactions[0].details).toEqual({
       txType: "pay",
-      memo: "aW52b2ljZSA0Mg==",
+      memo: "invoice 42",
     });
   });
 
@@ -356,10 +356,10 @@ describe("getBlock", () => {
 
     const { transactions } = await getBlock(mockAlgorandContext, HEIGHT);
 
-    const inner = "aW5uZXI=";
+    const inner = "inner";
     expect(transactions[0].details).toEqual({
       txType: "appl",
-      memo: "cm9vdA==",
+      memo: "root",
       innerNotes: [
         { from: "APP", to: ALICE, asset: NATIVE, memo: inner, operationIndex: 2 },
         { from: "APP", to: CAROL, asset: NATIVE, memo: inner, operationIndex: 4 },
@@ -391,7 +391,7 @@ describe("getBlock", () => {
         from: "APP",
         to: ALICE,
         asset: NATIVE,
-        memo: "c2Vjb25k",
+        memo: "second",
         operationIndex: 2,
       },
     ]);
@@ -457,7 +457,7 @@ describe("getBlock", () => {
           from: "APP2",
           to: BOB,
           asset: NATIVE,
-          memo: "bmVzdGVk",
+          memo: "nested",
           operationIndex: 0,
         },
       ],
@@ -477,7 +477,7 @@ describe("getBlock", () => {
 
     const { transactions } = await getBlock(mockAlgorandContext, HEIGHT);
 
-    const memo = "cm9vdA==";
+    const memo = "root";
     const { operations, details } = transactions[0];
     expect(details?.participationRewards).toEqual([
       { address: ALICE, amount: 1n, memo, operationIndex: 2 },

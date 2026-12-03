@@ -11,6 +11,7 @@ import type {
   ExplorerInnerTransaction,
   ExplorerTransaction,
 } from "../network/types";
+import { decodeNote } from "./common";
 import { getBlockInfo } from "./getBlockInfo";
 
 const NATIVE_ASSET: AssetInfo = { type: "native" };
@@ -35,7 +36,7 @@ export async function getBlock(context: AlgorandContext, height: number): Promis
 
 // A block only holds transactions that succeeded
 function toBlockTransaction(tx: ExplorerTransaction<ExplorerAmount>): BlockTransaction {
-  const memo = tx.note;
+  const memo = decodeNote(tx.note);
   const collected: Collected = { operations: [], innerNotes: [], participationRewards: [] };
   collectOperations(tx, collected, false);
   const { operations, innerNotes, participationRewards } = collected;
@@ -80,7 +81,7 @@ function collectOperations(
   inner: boolean,
 ): void {
   const { operations, innerNotes, participationRewards } = collected;
-  const memo = tx.note;
+  const memo = decodeNote(tx.note);
   const legs = transferLegs(tx);
   if (inner && memo) {
     // Each leg gives its debit then its credit, in order
@@ -158,7 +159,7 @@ function toOptOperations(
   const ledgerOpType = getOptInOutType(tx.sender, source, assetTransfer);
   if (!ledgerOpType) return [];
   // Same memo as the listOperations OPT row of this transaction
-  const memo = tx.note;
+  const memo = decodeNote(tx.note);
   return [{ type: "other", address: source, asset, ledgerOpType, ...(memo ? { memo } : {}) }];
 }
 

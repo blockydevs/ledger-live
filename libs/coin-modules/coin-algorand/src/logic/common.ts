@@ -2,6 +2,8 @@ import type { AssetInfo } from "@ledgerhq/coin-module-framework/api/types";
 
 export const ALGORAND_MIN_ACCOUNT_BALANCE = 100000n; // 0.1 ALGO in microAlgos
 
+const CONTROL_CHARACTER = /(?![\t\n\r])\p{Cc}/u;
+
 // An opt-in has no sub-account, so the generic adapter types its asset "token", not "asa".
 export function isAsaAsset(asset: AssetInfo): asset is AssetInfo & { assetReference: string } {
   return "assetReference" in asset && !!asset.assetReference;
@@ -15,4 +17,14 @@ export function computeMinimumBalance(nbAssets: number, isOptingIn = false): big
   const base = 100000n; // 0.1 algo = 100000 microalgos
   const newAsset = isOptingIn ? 1n : 0n;
   return base * (1n + BigInt(nbAssets) + newAsset);
+}
+
+/** Decode an indexer note (base64 bytes) to text. A binary note stays in base64. */
+export function decodeNote(note: string | undefined): string | undefined {
+  if (!note) return undefined;
+  const text = Buffer.from(note, "base64").toString("utf8");
+
+  const isBinary = text.includes("\uFFFD") || CONTROL_CHARACTER.test(text);
+
+  return isBinary ? note : text;
 }
