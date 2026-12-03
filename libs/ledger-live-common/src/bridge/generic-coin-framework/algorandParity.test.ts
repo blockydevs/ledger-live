@@ -322,6 +322,93 @@ describe("Algorand on the generic adapter", () => {
     ]);
   });
 
+  it("shows an opt-in that earned rewards as an OPT_IN worth its fee and a REWARD", async () => {
+    jest.mocked(getAccountTransactions).mockResolvedValue({
+      transactions: [{ ...optInOfSender, senderRewards: new BigNumber(903) }],
+      nextToken: undefined,
+    });
+
+    const shape = await syncSender([{ assetId: ASA_ID, balance: new BigNumber(0) }]);
+
+    expect(shape.operations).toEqual([
+      expect.objectContaining({
+        type: "OPT_IN",
+        value: new BigNumber(1000),
+        extra: expect.objectContaining({ assetId: ASA_ID }),
+      }),
+      expect.objectContaining({ type: "REWARD", value: new BigNumber(903) }),
+    ]);
+  });
+
+  it("shows an opt-in of fee 0 that earned rewards as an OPT_IN worth 0 and a REWARD", async () => {
+    jest.mocked(getAccountTransactions).mockResolvedValue({
+      transactions: [
+        { ...optInOfSender, fee: new BigNumber(0), senderRewards: new BigNumber(903) },
+      ],
+      nextToken: undefined,
+    });
+
+    const shape = await syncSender([{ assetId: ASA_ID, balance: new BigNumber(0) }]);
+
+    expect(shape.operations).toEqual([
+      expect.objectContaining({
+        type: "OPT_IN",
+        value: new BigNumber(0),
+        extra: expect.objectContaining({ assetId: ASA_ID }),
+      }),
+      expect.objectContaining({ type: "REWARD", value: new BigNumber(903) }),
+    ]);
+  });
+
+  it("charges the fee of an ASA send that earned rewards to a FEES row beside the REWARD", async () => {
+    jest.mocked(getAccountTransactions).mockResolvedValue({
+      transactions: [
+        {
+          ...optInOfSender,
+          id: "TX_ASA_SEND",
+          rootId: "TX_ASA_SEND",
+          senderRewards: new BigNumber(903),
+          details: {
+            ...optInOfSender.details,
+            assetAmount: new BigNumber(500),
+            assetRecipientAddress: RECIPIENT,
+          },
+        },
+      ],
+      nextToken: undefined,
+    });
+
+    const shape = await syncSender([{ assetId: ASA_ID, balance: new BigNumber(500) }]);
+
+    expect(shape.operations).toEqual([
+      expect.objectContaining({ type: "FEES", value: new BigNumber(1000) }),
+      expect.objectContaining({ type: "REWARD", value: new BigNumber(903) }),
+    ]);
+  });
+
+  it("gives an incoming ASA whose fee another account paid only its REWARD row", async () => {
+    jest.mocked(getAccountTransactions).mockResolvedValue({
+      transactions: [
+        {
+          ...optInOfSender,
+          id: "TX_ASA_IN",
+          rootId: "TX_ASA_IN",
+          senderAddress: RECIPIENT,
+          feesPayer: RECIPIENT,
+          recipientRewards: new BigNumber(903),
+          details: { ...optInOfSender.details, assetAmount: new BigNumber(500) },
+        },
+      ],
+      nextToken: undefined,
+    });
+
+    const shape = await syncSender([{ assetId: ASA_ID, balance: new BigNumber(500) }]);
+
+    expect(shape.operations).toEqual([
+      expect.objectContaining({ type: "REWARD", value: new BigNumber(903) }),
+    ]);
+  });
+
   it("removes the sub-account of an ASA the account opted out of", async () => {
     jest.mocked(getAccountTransactions).mockResolvedValue({
       transactions: [],

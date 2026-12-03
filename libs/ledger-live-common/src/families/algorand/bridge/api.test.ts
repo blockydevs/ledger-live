@@ -105,6 +105,121 @@ describe("Algorand bridge api", () => {
     ]);
   });
 
+  describe("a transaction whose only native row is the REWARD of its fee payer", () => {
+    const fee = new BigNumber(1000);
+    const reward = makeOperation({
+      id: "ACCOUNT-TX-REWARD",
+      accountId: "ACCOUNT",
+      fee,
+      type: "REWARD",
+      value: new BigNumber(903),
+      extra: { feePayer: OWNER },
+    });
+
+    it.each(["OPT_IN", "OPT_OUT"] as const)("makes its %s the native row worth the fee", type => {
+      const opt = makeOperation({
+        type,
+        fee,
+        value: new BigNumber(500),
+        extra: { assetReference: ASA_ID, assetOwner: OWNER, feePayer: OWNER },
+      });
+
+      expect(adaptOperations(OWNER, [opt, reward])).toEqual([
+        { ...opt, value: fee, extra: { feePayer: OWNER, assetId: ASA_ID } },
+        { ...reward, extra: { feePayer: OWNER, assetId: ASA_ID } },
+      ]);
+    });
+
+    it("charges the fee only once for two opt-ins", () => {
+      const firstOptIn = makeOperation({
+        fee,
+        type: "OPT_IN",
+        extra: { assetReference: ASA_ID },
+      });
+      const secondOptIn = makeOperation({
+        fee,
+        type: "OPT_IN",
+        extra: { assetReference: OTHER_ASA_ID },
+      });
+
+      expect(adaptOperations(OWNER, [firstOptIn, secondOptIn, reward])).toEqual([
+        { ...firstOptIn, value: fee, extra: { assetId: ASA_ID } },
+        { ...secondOptIn, extra: { assetReference: OTHER_ASA_ID, assetId: OTHER_ASA_ID } },
+        reward,
+      ]);
+    });
+
+    it("gets a FEES row before the REWARD when it has no opt-in", () => {
+      const transfer = makeOperation({ fee, extra: { assetReference: ASA_ID } });
+
+      expect(adaptOperations(OWNER, [transfer, reward])).toEqual([
+        { ...transfer, extra: { assetReference: ASA_ID, assetId: ASA_ID } },
+        {
+          ...reward,
+          id: "ACCOUNT-TX-FEES",
+          type: "FEES",
+          value: fee,
+          senders: [OWNER],
+          recipients: [],
+          extra: { feePayer: OWNER, assetId: ASA_ID },
+        },
+        { ...reward, extra: { feePayer: OWNER, assetId: ASA_ID } },
+      ]);
+    });
+
+    it("gets no FEES row when another account paid the fee", () => {
+      const rewardOfReceiver = { ...reward, extra: { feePayer: "OTHER_ADDRESS" } };
+
+      expect(adaptOperations(OWNER, [rewardOfReceiver])).toEqual([rewardOfReceiver]);
+    });
+
+    it("gets no FEES row when a payment already holds the fee", () => {
+      const payment = makeOperation({ fee, extra: { feePayer: OWNER } });
+
+      expect(adaptOperations(OWNER, [payment, reward])).toEqual([payment, reward]);
+    });
+
+    describe("of fee 0", () => {
+      const noFee = new BigNumber(0);
+      const rewardOfNoFee = { ...reward, fee: noFee };
+
+      it("keeps its OPT_IN as the native row, worth 0", () => {
+        const optIn = makeOperation({
+          type: "OPT_IN",
+          fee: noFee,
+          value: new BigNumber(500),
+          extra: { assetReference: ASA_ID, assetOwner: OWNER, feePayer: OWNER },
+        });
+
+        expect(adaptOperations(OWNER, [optIn, rewardOfNoFee])).toEqual([
+          { ...optIn, value: noFee, extra: { feePayer: OWNER, assetId: ASA_ID } },
+          { ...rewardOfNoFee, extra: { feePayer: OWNER, assetId: ASA_ID } },
+        ]);
+      });
+
+      it("gets no FEES row when it has no opt-in", () => {
+        const transfer = makeOperation({ fee: noFee, extra: { assetReference: ASA_ID } });
+
+        expect(adaptOperations(OWNER, [transfer, rewardOfNoFee])).toEqual([
+          { ...transfer, extra: { assetReference: ASA_ID, assetId: ASA_ID } },
+          { ...rewardOfNoFee, extra: { feePayer: OWNER, assetId: ASA_ID } },
+        ]);
+      });
+    });
+  });
+
+  it("leaves an opt-in with no native row as an ASA row", () => {
+    const optIn = makeOperation({
+      type: "OPT_IN",
+      fee: new BigNumber(1000),
+      extra: { assetReference: ASA_ID, assetOwner: OWNER },
+    });
+
+    expect(adaptOperations(OWNER, [optIn])).toEqual([
+      { ...optIn, extra: { assetReference: ASA_ID, assetOwner: OWNER, assetId: ASA_ID } },
+    ]);
+  });
+
   it.each(["OPT_IN", "OPT_OUT"] as const)("leaves the fee of an %s to its own row", type => {
     const opt = makeOperation({ type, extra: { assetReference: ASA_ID } });
     const fees = makeOperation({ type: "FEES" });
