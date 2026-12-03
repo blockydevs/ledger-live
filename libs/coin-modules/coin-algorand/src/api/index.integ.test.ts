@@ -108,7 +108,7 @@ describe("Algorand Api (mainnet)", () => {
         feesPayer: "Y76M3MSY6DKBRHBL7C3NNDXGS5IIMQVQVUAB6MP4XEMMGVF2QWNPL226CA",
         details: {
           txType: "pay",
-          memo: "UHJvcG9zZXJQYXlvdXQgZm9yIFJvdW5kIDY2NjA3NjU1",
+          memo: "ProposerPayout for Round 66607655",
         },
       });
     });

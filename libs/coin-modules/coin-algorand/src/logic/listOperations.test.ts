@@ -285,7 +285,7 @@ describe("listOperations", () => {
     const { items } = await listOperations(mockAlgorandContext, address, { order: "desc" });
 
     expect(items[0].details).toEqual({
-      memo: "b3B0LWlu",
+      memo: "opt-in",
       ledgerOpType: "OPT_IN",
     });
   });
@@ -405,7 +405,7 @@ describe("listOperations", () => {
       fee: new BigNumber("1000"),
       round: 1000005,
       timestamp: "1700000500",
-      note: "Test memo",
+      note: "VGVzdCBtZW1v",
       senderRewards: new BigNumber("0"),
       recipientRewards: new BigNumber("0"),
       details: {
@@ -488,7 +488,7 @@ describe("listOperations", () => {
 
     expect(items.map(item => item.type)).toEqual(["OPT_IN", "REWARD"]);
     expect(items[1].details).toEqual({
-      memo: "b3B0LWlu",
+      memo: "opt-in",
     });
   });
 
@@ -1122,7 +1122,7 @@ describe("listOperations", () => {
     expect(items[1]).toMatchObject({
       id: "SEND-fees",
       type: "FEES",
-      details: { memo: "aGk=" },
+      details: { memo: "hi" },
     });
   });
 

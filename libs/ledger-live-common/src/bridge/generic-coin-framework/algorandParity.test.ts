@@ -189,7 +189,7 @@ describe("Algorand on the generic adapter", () => {
 
     const [operation] = page.items.map(op => adaptCoreOperationToLiveOperation(account.id, op));
 
-    expect(operation).toMatchObject({ extra: { memo: "aGVsbG8=" } });
+    expect(operation).toMatchObject({ extra: { memo: "hello" } });
   });
 
   it("builds the ASA sub-account from its balance and its history", async () => {
