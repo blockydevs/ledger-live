@@ -1,7 +1,7 @@
 import network from "@ledgerhq/live-network";
 import BigNumber from "bignumber.js";
 import type { AlgorandCoinConfig } from "../config";
-import { getAccountTransactions, getAllAccountTransactions, getBlockTransactions } from "./indexer";
+import { getAccountTransactions, getBlockTransactions } from "./indexer";
 
 jest.mock("@ledgerhq/live-network");
 
@@ -290,125 +290,6 @@ describe("indexer", () => {
 
       expect(result.transactions[0].closeRewards).toBeInstanceOf(BigNumber);
       expect(result.transactions[0].closeAmount).toBeInstanceOf(BigNumber);
-    });
-  });
-
-  describe("getAllAccountTransactions", () => {
-    it("should fetch all transactions without pagination", async () => {
-      mockNetwork.mockResolvedValue({
-        data: {
-          transactions: [
-            {
-              id: "TX_1",
-              "round-time": 1700000000,
-              "confirmed-round": 50000000,
-              sender: "SENDER",
-              "sender-rewards": 0,
-              "receiver-rewards": 0,
-              fee: 1000,
-              "tx-type": "pay",
-              "payment-transaction": {
-                amount: 100,
-                receiver: "RECIPIENT",
-              },
-            },
-          ],
-        },
-      } as never);
-
-      const result = await getAllAccountTransactions(config, "ALGO_ADDRESS");
-
-      expect(result).toHaveLength(1);
-      expect(mockNetwork).toHaveBeenCalledTimes(1);
-    });
-
-    it("should paginate through all results", async () => {
-      mockNetwork
-        .mockResolvedValueOnce({
-          data: {
-            transactions: [
-              {
-                id: "TX_1",
-                "round-time": 1700000000,
-                "confirmed-round": 50000000,
-                sender: "SENDER",
-                "sender-rewards": 0,
-                "receiver-rewards": 0,
-                fee: 1000,
-                "tx-type": "pay",
-                "payment-transaction": { amount: 100, receiver: "R1" },
-              },
-            ],
-            "next-token": "page2",
-          },
-        } as never)
-        .mockResolvedValueOnce({
-          data: {
-            transactions: [
-              {
-                id: "TX_2",
-                "round-time": 1700000100,
-                "confirmed-round": 50000100,
-                sender: "SENDER",
-                "sender-rewards": 0,
-                "receiver-rewards": 0,
-                fee: 1000,
-                "tx-type": "pay",
-                "payment-transaction": { amount: 200, receiver: "R2" },
-              },
-            ],
-            "next-token": "page3",
-          },
-        } as never)
-        .mockResolvedValueOnce({
-          data: {
-            transactions: [
-              {
-                id: "TX_3",
-                "round-time": 1700000200,
-                "confirmed-round": 50000200,
-                sender: "SENDER",
-                "sender-rewards": 0,
-                "receiver-rewards": 0,
-                fee: 1000,
-                "tx-type": "pay",
-                "payment-transaction": { amount: 300, receiver: "R3" },
-              },
-            ],
-          },
-        } as never);
-
-      const result = await getAllAccountTransactions(config, "ALGO_ADDRESS");
-
-      expect(result).toHaveLength(3);
-      expect(result[0].id).toBe("TX_1");
-      expect(result[1].id).toBe("TX_2");
-      expect(result[2].id).toBe("TX_3");
-      expect(mockNetwork).toHaveBeenCalledTimes(3);
-    });
-
-    it("should pass startAt as minRound", async () => {
-      mockNetwork.mockResolvedValue({
-        data: { transactions: [] },
-      } as never);
-
-      await getAllAccountTransactions(config, "ALGO_ADDRESS", 50000000);
-
-      expect(mockNetwork).toHaveBeenCalledWith(
-        expect.objectContaining({
-          url: expect.stringContaining("min-round=50000000"),
-        }),
-      );
-    });
-
-    it("should handle empty transaction list", async () => {
-      mockNetwork.mockResolvedValue({
-        data: { transactions: [] },
-      } as never);
-
-      const result = await getAllAccountTransactions(config, "ALGO_ADDRESS");
-
-      expect(result).toEqual([]);
     });
   });
 

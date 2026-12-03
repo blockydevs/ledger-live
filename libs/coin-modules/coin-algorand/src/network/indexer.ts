@@ -53,27 +53,6 @@ export const getAccountTransactions = async (
   return { transactions, nextToken };
 };
 
-export const getAllAccountTransactions = async (
-  config: AlgorandCoinConfig,
-  address: string,
-  startAt?: number,
-): Promise<AlgoTransaction[]> => {
-  let nextToken: string | undefined;
-  const mergedTxs: AlgoTransaction[] = [];
-
-  do {
-    const result = await getAccountTransactions(config, address, {
-      minRound: startAt,
-      nextToken,
-    });
-
-    nextToken = result.nextToken;
-    mergedTxs.push(...result.transactions);
-  } while (nextToken);
-
-  return mergedTxs;
-};
-
 /**
  * The top-level transactions of a round, with their inner transactions nested in them.
  */
