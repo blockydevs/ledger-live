@@ -27,10 +27,10 @@ export const createSigner: CreateSigner<AlgorandFrameworkSigner> = (transport: T
     // hw-app-algorand accepts the cancel status word, so a refusal arrives as a 2-byte signature.
     // The signature keeps its trailing status word: `combine` cuts it to 64 bytes.
     signTransaction: async (path, transaction) => {
-      const result = await algorand.sign(path, transaction);
-      const signature = result.signature;
-      const isRefusedOnDevice =
-        !signature || signature.readUInt16BE(signature.length - 2) === SW_CANCEL;
+      const { signature } = await algorand.sign(path, transaction);
+      if (!signature) throw new Error("Algorand: no signature returned from device");
+
+      const isRefusedOnDevice = signature.readUInt16BE(signature.length - 2) === SW_CANCEL;
       if (isRefusedOnDevice) throw new UserRefusedOnDevice();
 
       return signature.toString("hex");
