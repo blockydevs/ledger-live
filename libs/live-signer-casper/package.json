@@ -1,0 +1,54 @@
+{
+  "name": "@ledgerhq/live-signer-casper",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Ledger Hardware Wallet Casper Application API",
+  "keywords": [
+    "Ledger",
+    "LedgerWallet",
+    "casper",
+    "cspr",
+    "Hardware Wallet"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LedgerHQ/ledger-live.git"
+  },
+  "bugs": {
+    "url": "https://github.com/LedgerHQ/ledger-live/issues"
+  },
+  "homepage": "https://github.com/LedgerHQ/ledger-live/tree/develop/libs/live-signer-casper",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@ledgerhq/coin-casper": "workspace:^",
+    "@ledgerhq/device-management-kit": "catalog:",
+    "@ledgerhq/device-signer-kit-casper": "file:../../../local-packs/ledgerhq-device-signer-kit-casper-0.1.0.tgz",
+    "@ledgerhq/hw-transport": "catalog:",
+    "@ledgerhq/ledger-wallet-framework": "workspace:^",
+    "@zondax/ledger-casper": "^2.6.1",
+    "rxjs": "catalog:"
+  },
+  "scripts": {
+    "lint": "oxlint ./src",
+    "lint:fix": "pnpm lint --fix",
+    "test": "jest",
+    "coverage": "jest --coverage"
+  },
+  "devDependencies": {
+    "@ledgerhq/disable-network-setup": "workspace:^",
+    "@ledgerhq/test-quarantine": "workspace:*",
+    "@types/jest": "catalog:",
+    "@types/node": "catalog:",
+    "jest": "catalog:",
+    "rimraf": "4.4.1",
+    "@swc/jest": "catalog:",
+    "@swc/core": "catalog:",
+    "@typescript/native": "catalog:",
+    "typescript": "catalog:",
+    "oxlint": "catalog:"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  }
+}
