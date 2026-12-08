@@ -23,6 +23,20 @@ const pendingOp = (
     },
   }) as unknown as Operation;
 
+const makeConversion = (
+  functionId: string,
+  type: "IN" | "OUT",
+  transactionType: "public" | "private",
+): Operation => {
+  return {
+    type,
+    hash: "tx-conversion",
+    value: bn(30),
+    fee: bn(2),
+    extra: { functionId, transactionType },
+  } as unknown as Operation;
+};
+
 const tokenAccount = (overrides: Partial<AleoTokenAccount> = {}): AleoTokenAccount =>
   ({
     type: "TokenAccount",
@@ -128,6 +142,42 @@ describe("aleoAccountBalances", () => {
       );
 
       expect(publicRow.locked).toEqual(bn(104));
+    });
+
+    it("locks a pending conversion that no side shows yet", () => {
+      const pending = makeConversion("transfer_public_to_private", "OUT", "public");
+
+      const [publicRow, privateRow] = rowsOf({
+        ...account({ pendingOperations: [pending] }),
+        operations: [],
+      });
+
+      expect(publicRow.locked).toEqual(bn(32));
+      expect(privateRow.locked).toEqual(bn(0));
+    });
+
+    it("locks nothing for a public to private conversion that the public side shows", () => {
+      const pending = makeConversion("transfer_public_to_private", "OUT", "public");
+
+      const [publicRow, privateRow] = rowsOf({
+        ...account({ pendingOperations: [pending] }),
+        operations: [makeConversion("transfer_public_to_private", "OUT", "public")],
+      });
+
+      expect(publicRow.locked).toEqual(bn(0));
+      expect(privateRow.locked).toEqual(bn(0));
+    });
+
+    it("locks nothing for a private to public conversion that the public side shows", () => {
+      const pending = makeConversion("transfer_private_to_public", "OUT", "private");
+
+      const [publicRow, privateRow] = rowsOf({
+        ...account({ pendingOperations: [pending] }),
+        operations: [makeConversion("transfer_private_to_public", "IN", "public")],
+      });
+
+      expect(publicRow.locked).toEqual(bn(0));
+      expect(privateRow.locked).toEqual(bn(0));
     });
 
     it("ignores incoming pending operations", () => {

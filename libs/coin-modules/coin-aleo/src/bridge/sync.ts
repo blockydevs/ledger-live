@@ -27,11 +27,12 @@ import {
   isStakingOperation,
   splitPrivateAndPublicOperations,
   resolveConfig,
+  sumPrivateRecords,
   sumStakedBalance,
   toStakingResources,
 } from "../logic/utils";
 import { listOperations } from "./listOperations";
-import { getCalTokens } from "./utils";
+import { getCalTokens, getFrozenConversions, isConversion } from "./utils";
 import { aleoPrivateSyncProgress$ } from "./privateSyncProgress";
 import {
   accessProvableApi,
@@ -45,6 +46,7 @@ import {
   PROGRESS_AFTER_PARSING_RECORDS,
   PROGRESS_DONE,
   TOKEN_RECORD_NAME,
+  EXPLORER_TRANSFER_TYPES,
 } from "../constants";
 import type {
   AleoAccount,
@@ -921,6 +923,9 @@ function keepNewerSyncFields(initialAccount: AleoAccount, syncedAccount: AleoAcc
  * once a confirmed operation with the same id appears in the confirmed list,
  * the corresponding pending operation is no longer needed.
  * A rejected transaction is listed under another hash, so it matches through `extra.broadcastHash`.
+ *
+ * A conversion stays until the private side shows it or the public side reports a failure:
+ * `applyFrozenConversions` reads it to keep the total correct between the two syncs.
  */
 function removeConfirmedPendingOperations(synced: AleoAccount): AleoAccount {
   const pendingOperations = synced.pendingOperations ?? [];
@@ -944,9 +949,24 @@ function removeConfirmedPendingOperations(synced: AleoAccount): AleoAccount {
   const isPending = (po: Operation) =>
     !confirmedIds.has(po.id) && !rejectedBroadcastHashes.has(po.hash);
 
+  const [privateOperations, publicOperations] = splitPrivateAndPublicOperations(synced.operations);
+  const failedPublicOperations = publicOperations.filter(operation => operation.hasFailed);
+  const settledConversionHashes = new Set(
+    [...privateOperations, ...failedPublicOperations].map(operation => operation.hash),
+  );
+
+  const isConfirmed = (operation: Operation) => {
+    if (rejectedBroadcastHashes.has(operation.hash)) {
+      return true;
+    }
+    return isConversion(operation)
+      ? settledConversionHashes.has(operation.hash)
+      : confirmedIds.has(operation.id);
+  };
+
   return {
     ...synced,
-    pendingOperations: pendingOperations.filter(isPending),
+    pendingOperations: pendingOperations.filter(po => !isConfirmed(po)),
     ...(synced.subAccounts && {
       subAccounts: synced.subAccounts.map(sa => ({
         ...sa,
@@ -956,8 +976,51 @@ function removeConfirmedPendingOperations(synced: AleoAccount): AleoAccount {
   };
 }
 
+function getFrozenPrivateAmount(
+  conversion: AleoOperation,
+  unspentRecords: AleoUnspentRecord[],
+): BigNumber {
+  if (conversion.extra.functionId === EXPLORER_TRANSFER_TYPES.PRIVATE_TO_PUBLIC) {
+    return conversion.value.plus(conversion.fee).negated();
+  }
+
+  // The scanner can return the output record before the private sync patches the operation.
+  const hasOutputRecord = unspentRecords.some(
+    record => record.transaction_id.trim() === conversion.hash,
+  );
+
+  return hasOutputRecord ? new BigNumber(0) : conversion.value;
+}
+
+function applyFrozenConversions(account: AleoAccount): AleoAccount {
+  const resources = account.aleoResources;
+  const unspentRecords = resources?.unspentPrivateRecords;
+  if (!resources || !unspentRecords) return account;
+
+  const frozenConversions = getFrozenConversions(account);
+  const privateBalanceWithFrozen = frozenConversions.reduce(
+    (sum, conversion) => sum.plus(getFrozenPrivateAmount(conversion, unspentRecords)),
+    sumPrivateRecords(unspentRecords),
+  );
+  const privateBalance = BigNumber.max(privateBalanceWithFrozen, 0);
+  if (resources.privateBalance?.eq(privateBalance)) return account;
+
+  const liquidBalance = resources.transparentBalance.plus(privateBalance);
+
+  return {
+    ...account,
+    balance: liquidBalance.plus(sumStakedBalance(resources)),
+    spendableBalance: liquidBalance,
+    aleoResources: { ...resources, privateBalance },
+  };
+}
+
 export function postSync(initialAccount: AleoAccount, syncedAccount: AleoAccount): AleoAccount {
-  return removeConfirmedPendingOperations(keepNewerSyncFields(initialAccount, syncedAccount));
+  const account = removeConfirmedPendingOperations(
+    keepNewerSyncFields(initialAccount, syncedAccount),
+  );
+
+  return applyFrozenConversions(account);
 }
 
 export const sync = makeSync<AleoTransaction, AleoAccount>({

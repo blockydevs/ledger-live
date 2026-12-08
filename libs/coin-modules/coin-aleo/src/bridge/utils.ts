@@ -4,20 +4,29 @@ import type { TokenCurrency } from "@ledgerhq/ledger-wallet-framework/types";
 import { encodeOperationId } from "@ledgerhq/ledger-wallet-framework/operation";
 import { getCryptoAssetsStore } from "@ledgerhq/ledger-wallet-framework/cryptoAssetsStore";
 import { promiseAllBatched } from "@ledgerhq/coin-module-framework/promises";
-import type { OperationType } from "@ledgerhq/types-live";
+import type { Operation, OperationType } from "@ledgerhq/types-live";
+import { EXPLORER_TRANSFER_TYPES } from "../constants";
 import {
+  isAleoOperationExtra,
   parseTransactionFields,
   resolveStakingOperationType,
   resolveTransactionAmount,
+  splitPrivateAndPublicOperations,
   toBlockDate,
 } from "../logic/utils";
 import type {
+  AleoAccount,
   AleoOperation,
   AleoPrivateRecord,
   AleoPublicTransaction,
   AleoPublicTransactionDetailsResponse,
   EnrichedPrivateRecord,
 } from "../types";
+
+const CONVERSION_FUNCTIONS: ReadonlySet<string> = new Set([
+  EXPLORER_TRANSFER_TYPES.PUBLIC_TO_PRIVATE,
+  EXPLORER_TRANSFER_TYPES.PRIVATE_TO_PUBLIC,
+]);
 
 export const toBridgeOperation = (
   ledgerAccountId: string,
@@ -150,4 +159,24 @@ export async function getCalTokens({
   });
 
   return calTokens;
+}
+
+export function isConversion(operation: Operation): operation is AleoOperation {
+  return (
+    isAleoOperationExtra(operation.extra) && CONVERSION_FUNCTIONS.has(operation.extra.functionId)
+  );
+}
+
+/**
+ * The pending conversions that the public side shows and the private side does not.
+ * `postSync` removes a pending conversion when the private side shows it or when it failed.
+ */
+export function getFrozenConversions(account: AleoAccount): AleoOperation[] {
+  const conversions = (account.pendingOperations ?? []).filter(isConversion);
+  if (conversions.length === 0) return [];
+
+  const [, publicOperations] = splitPrivateAndPublicOperations(account.operations);
+  const publicHashes = new Set(publicOperations.map(operation => operation.hash));
+
+  return conversions.filter(conversion => publicHashes.has(conversion.hash));
 }
