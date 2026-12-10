@@ -1,12 +1,12 @@
-import type { AlgorandMemo } from "../types";
+import type { AssetInfo } from "@ledgerhq/coin-module-framework/api/types";
 
 export const ALGORAND_MIN_ACCOUNT_BALANCE = 100000n; // 0.1 ALGO in microAlgos
 
-/**
- * The memo of an operation, from the note of its transaction
- */
-export function toNoteMemo(note: string | undefined): AlgorandMemo | undefined {
-  return note ? { type: "string", kind: "note", value: note } : undefined;
+const CONTROL_CHARACTER = /(?![\t\n\r])\p{Cc}/u;
+
+// An opt-in has no sub-account, so the generic adapter types its asset "token", not "asa".
+export function isAsaAsset(asset: AssetInfo): asset is AssetInfo & { assetReference: string } {
+  return "assetReference" in asset && !!asset.assetReference;
 }
 
 /**
@@ -26,4 +26,14 @@ export function computeMaxSpendable(balance: bigint, nbAssets: number, isOptingI
   const minBalance = computeMinimumBalance(nbAssets, isOptingIn);
   const maxSpendable = balance - minBalance;
   return maxSpendable > 0n ? maxSpendable : 0n;
+}
+
+/** Decode an indexer note (base64 bytes) to text. A binary note stays in base64. */
+export function decodeNote(note: string | undefined): string | undefined {
+  if (!note) return undefined;
+  const text = Buffer.from(note, "base64").toString("utf8");
+
+  const isBinary = text.includes("\uFFFD") || CONTROL_CHARACTER.test(text);
+
+  return isBinary ? note : text;
 }

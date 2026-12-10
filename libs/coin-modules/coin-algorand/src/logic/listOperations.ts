@@ -9,7 +9,7 @@ import {
   AlgoAssetTransferInfo,
 } from "../network";
 import type { ListOperationsOptions } from "../types";
-import { toNoteMemo } from "./common";
+import { decodeNote } from "./common";
 
 const SECONDS_TO_MILLISECONDS = 1000;
 
@@ -124,7 +124,7 @@ function toOperation(
   extraDetails: Record<string, unknown> = {},
 ): Operation {
   const date = new Date(Number.parseInt(tx.timestamp) * SECONDS_TO_MILLISECONDS);
-  const memo = toNoteMemo(tx.note);
+  const memo = decodeNote(tx.note);
   const details = { ...(memo ? { memo } : {}), ...extraDetails };
   return {
     ...fields,
