@@ -141,7 +141,7 @@ export async function performPublicSync(
       ? 0
       : (oldPublicOps[0]?.blockHeight ?? 0);
 
-  const latestAccountPublicOperations = await listOperations({
+  const fetchedPublicOperations = await listOperations({
     config,
     currencyId: currency.id,
     address,
@@ -152,6 +152,18 @@ export async function performPublicSync(
       ...(lastBlockHeight > 0 && { cursor: lastBlockHeight.toString() }),
     },
   });
+
+  // The transaction list can show a block before the node counts it in the balance.
+  const heightReadWithBalance = latestBlock?.height;
+  const isCountedInBalance = (operation: AleoOperation) =>
+    heightReadWithBalance === undefined ||
+    typeof operation.blockHeight !== "number" ||
+    operation.blockHeight <= heightReadWithBalance;
+  const latestAccountPublicOperations = {
+    ...fetchedPublicOperations,
+    operations: fetchedPublicOperations.operations.filter(isCountedInBalance),
+    tokenOperations: fetchedPublicOperations.tokenOperations.filter(isCountedInBalance),
+  };
 
   // sort by date desc
   latestAccountPublicOperations.operations.sort((a, b) => b.date.getTime() - a.date.getTime());
@@ -811,6 +823,22 @@ const validTime = (date: Date | null | undefined) => {
 const isNewer = (date: Date | null | undefined, than: Date | null | undefined) =>
   validTime(date) > validTime(than);
 
+function addMissingPublicOperations(
+  operations: Operation[],
+  newerPublicSyncOperations: Operation[],
+): Operation[] {
+  const operationIds = new Set(operations.map(operation => operation.id));
+  const [, newerPublicOperations] = splitPrivateAndPublicOperations(newerPublicSyncOperations);
+  const missingPublicOperations = newerPublicOperations.filter(
+    operation => !operationIds.has(operation.id),
+  );
+  if (missingPublicOperations.length === 0) return operations;
+
+  return [...operations, ...missingPublicOperations].sort(
+    (a, b) => b.date.getTime() - a.date.getTime(),
+  );
+}
+
 /**
  * A shape is computed from the snapshot its sync started with, but is applied to `initialAccount`:
  * the account as it is when the shape lands. The private sync runs for minutes and, from the sync
@@ -819,8 +847,10 @@ const isNewer = (date: Date | null | undefined, than: Date | null | undefined) =
  * and only private ones `lastPrivateSyncDate`, so whichever side `initialAccount` is newer on keeps
  * its fields.
  *
- * Operations, `syncHash` and the migration markers still come from the landing shape: the markers
- * and the hash decide the next sync's cursors, so they must describe the operations stored with them.
+ * `syncHash` and the migration markers come from the landing shape, and so do the operations: the
+ * markers and the hash decide the next sync's cursors, so they must describe the operations stored
+ * with them. The public operations that only the newer public sync holds are added, because the
+ * transparent balance it brought already counts them.
  */
 function keepNewerSyncFields(initialAccount: AleoAccount, syncedAccount: AleoAccount): AleoAccount {
   const initialResources = initialAccount.aleoResources;
@@ -851,12 +881,17 @@ function keepNewerSyncFields(initialAccount: AleoAccount, syncedAccount: AleoAcc
     }),
   };
   const liquidBalance = aleoResources.transparentBalance.plus(aleoResources.privateBalance ?? 0);
+  const operations = keepInitialPublic
+    ? addMissingPublicOperations(syncedAccount.operations, initialAccount.operations)
+    : syncedAccount.operations;
 
   return {
     ...syncedAccount,
     balance: liquidBalance.plus(sumStakedBalance(aleoResources)),
     spendableBalance: liquidBalance,
     blockHeight: Math.max(initialAccount.blockHeight, syncedAccount.blockHeight),
+    operations,
+    operationsCount: operations.length,
     ...(keepInitialPublic && { lastSyncDate: initialAccount.lastSyncDate }),
     aleoResources,
   };
@@ -917,20 +952,31 @@ function removeConfirmedPendingOperations(synced: AleoAccount): AleoAccount {
   };
 }
 
-function getFrozenPrivateAmount(
-  conversion: AleoOperation,
+function getPrivateBalanceChange(conversion: AleoOperation): BigNumber {
+  return conversion.extra.functionId === EXPLORER_TRANSFER_TYPES.PRIVATE_TO_PUBLIC
+    ? conversion.value.plus(conversion.fee).negated()
+    : conversion.value;
+}
+
+// The private balance follows the public side until the unspent records agree with it.
+function getPrivateBalanceCorrection(
+  account: AleoAccount,
   unspentRecords: AleoUnspentRecord[],
 ): BigNumber {
-  if (conversion.extra.functionId === EXPLORER_TRANSFER_TYPES.PRIVATE_TO_PUBLIC) {
-    return conversion.value.plus(conversion.fee).negated();
-  }
+  const conversions = (account.pendingOperations ?? []).filter(isConversion);
+  const conversionsOnPublicSide = new Set(getFrozenConversions(account));
+  const recordTransactionIds = new Set(unspentRecords.map(record => record.transaction_id.trim()));
 
-  // The scanner can return the output record before the private sync patches the operation.
-  const hasOutputRecord = unspentRecords.some(
-    record => record.transaction_id.trim() === conversion.hash,
-  );
+  return conversions.reduce((correction, conversion) => {
+    const isOnPublicSide = conversionsOnPublicSide.has(conversion);
+    const isInRecords = recordTransactionIds.has(conversion.hash);
+    if (isOnPublicSide === isInRecords) return correction;
 
-  return hasOutputRecord ? new BigNumber(0) : conversion.value;
+    const privateBalanceChange = getPrivateBalanceChange(conversion);
+    return isOnPublicSide
+      ? correction.plus(privateBalanceChange)
+      : correction.minus(privateBalanceChange);
+  }, new BigNumber(0));
 }
 
 function applyFrozenConversions(account: AleoAccount): AleoAccount {
@@ -938,12 +984,10 @@ function applyFrozenConversions(account: AleoAccount): AleoAccount {
   const unspentRecords = resources?.unspentPrivateRecords;
   if (!resources || !unspentRecords) return account;
 
-  const frozenConversions = getFrozenConversions(account);
-  const privateBalanceWithFrozen = frozenConversions.reduce(
-    (sum, conversion) => sum.plus(getFrozenPrivateAmount(conversion, unspentRecords)),
-    sumPrivateRecords(unspentRecords),
+  const privateBalanceWithCorrection = sumPrivateRecords(unspentRecords).plus(
+    getPrivateBalanceCorrection(account, unspentRecords),
   );
-  const privateBalance = BigNumber.max(privateBalanceWithFrozen, 0);
+  const privateBalance = BigNumber.max(privateBalanceWithCorrection, 0);
   if (resources.privateBalance?.eq(privateBalance)) return account;
 
   const liquidBalance = resources.transparentBalance.plus(privateBalance);

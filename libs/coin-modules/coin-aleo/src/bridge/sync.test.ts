@@ -28,9 +28,19 @@ import {
   mockUnspentRecord1,
 } from "../__tests__/fixtures/account.fixture";
 import { getMockedConfig } from "../__tests__/fixtures/config.fixture";
-import type { AleoAccount, AleoOperation, AleoPrivateRecord, AleoTokenAccount } from "../types";
+import type {
+  AleoAccount,
+  AleoOperation,
+  AleoPrivateRecord,
+  AleoTokenAccount,
+  AleoUnspentRecord,
+} from "../types";
 import { AleoApiConfigurationResetError } from "../errors";
-import { getMockedOperation } from "../__tests__/fixtures/operation.fixture";
+import {
+  getMockedConversionOperation,
+  getMockedOperation,
+  MOCK_CONVERSION_HASH,
+} from "../__tests__/fixtures/operation.fixture";
 import { deepFreezeLikeImmer } from "../__tests__/helpers/freeze";
 import {
   getMockedRecord,
@@ -94,12 +104,34 @@ const mockPatchPublicOperations = jest.mocked(patchPublicOperations);
 const mockApiClient = jest.mocked(apiClient);
 const mockDecryptRecord = jest.mocked(sdkClient.decryptRecord);
 
+const mockFetchedOperations = (fetched: {
+  operations?: AleoOperation[];
+  tokenOperations?: AleoOperation[];
+}) =>
+  mockListOperations.mockResolvedValue({
+    operations: fetched.operations ?? [],
+    tokenOperations: fetched.tokenOperations ?? [],
+    calTokens: new Map([[MOCK_TOKEN_PROGRAM_ID, getMockedTokenCurrency()]]),
+    nextCursor: null,
+  });
+
+const mockLastBlockHeight = (height: number) =>
+  mockLastBlock.mockResolvedValue({
+    height,
+    hash: "mock-block-hash",
+    time: new Date("2024-01-01"),
+  });
+
 const makeUnspentRecord = (microcredits: number, transactionId = "tx-older") => {
   return {
     ...mockUnspentRecord1,
     microcredits: microcredits.toString(),
     transaction_id: transactionId,
   };
+};
+
+const makeConversionRecord = (microcredits: number) => {
+  return makeUnspentRecord(microcredits, ` ${MOCK_CONVERSION_HASH} `);
 };
 
 const makeAccountWithRecords = ({
@@ -109,11 +141,17 @@ const makeAccountWithRecords = ({
   pendingOperations = [],
 }: {
   transparent: number;
-  records: number[] | null;
+  records: (number | AleoUnspentRecord)[] | null;
   operations?: AleoOperation[];
   pendingOperations?: AleoOperation[];
 }): AleoAccount => {
-  const privateBalance = new BigNumber(records?.reduce((sum, record) => sum + record, 0) ?? 0);
+  const unspentPrivateRecords =
+    records?.map(record => (typeof record === "number" ? makeUnspentRecord(record) : record)) ??
+    null;
+  const privateBalance = (unspentPrivateRecords ?? []).reduce(
+    (sum, record) => sum.plus(record.microcredits),
+    new BigNumber(0),
+  );
   const balance = privateBalance.plus(transparent);
 
   return {
@@ -126,7 +164,7 @@ const makeAccountWithRecords = ({
       ...mockAleoResources,
       privateBalance,
       transparentBalance: new BigNumber(transparent),
-      unspentPrivateRecords: records?.map(record => makeUnspentRecord(record)) ?? null,
+      unspentPrivateRecords,
     },
   };
 };
@@ -410,6 +448,7 @@ describe("sync.ts", () => {
           value: BigInt(1000),
         },
       ]);
+      mockLastBlockHeight(200);
 
       mockListOperations.mockResolvedValue({
         operations: [newOperation as any],
@@ -592,6 +631,123 @@ describe("sync.ts", () => {
         }),
       );
       coinConfig.setCoinConfig(() => mockConfig);
+    });
+
+    describe("operations from a block that the balance does not count yet", () => {
+      const heightReadWithBalance = 100;
+      const storedOperation = getMockedOperation({
+        id: "op-stored",
+        hash: "tx-stored",
+        blockHeight: 90,
+        accountId: mockInitialAccount.id,
+        date: new Date("2024-01-01"),
+      });
+      const publicSyncInfo = {
+        index: mockAccount.index,
+        derivationPath: mockAccount.freshAddressPath,
+        address: mockAccount.freshAddress,
+        currency: mockCurrency,
+        derivationMode: mockDerivationMode,
+        initialAccount: { ...mockInitialAccount, operations: [storedOperation] },
+      };
+      const fetchedOperationAt = (blockHeight: number | null) =>
+        getMockedOperation({
+          id: "op-fetched",
+          hash: "tx-fetched",
+          blockHeight,
+          accountId: mockInitialAccount.id,
+          date: new Date("2024-01-02"),
+        });
+
+      beforeEach(() => {
+        mockLastBlockHeight(heightReadWithBalance);
+      });
+
+      it("leaves out an operation from a block after the one read with the balance", async () => {
+        mockFetchedOperations({ operations: [fetchedOperationAt(heightReadWithBalance + 1)] });
+
+        const result = await performPublicSync(publicSyncInfo, mockSyncConfig);
+
+        expect(result.operations?.map(operation => operation.id)).toEqual(["op-stored"]);
+        expect(result.operationsCount).toBe(1);
+      });
+
+      it.each([
+        ["from the block read with the balance", heightReadWithBalance],
+        ["without a block height", null],
+      ])("keeps an operation %s", async (_, blockHeight) => {
+        mockFetchedOperations({ operations: [fetchedOperationAt(blockHeight)] });
+
+        const result = await performPublicSync(publicSyncInfo, mockSyncConfig);
+
+        expect(result.operations?.map(operation => operation.id)).toEqual([
+          "op-fetched",
+          "op-stored",
+        ]);
+      });
+
+      it("keeps every fetched operation when the node gives no block", async () => {
+        mockLastBlock.mockResolvedValue(null as never);
+        mockFetchedOperations({ operations: [fetchedOperationAt(heightReadWithBalance + 1)] });
+
+        const result = await performPublicSync(publicSyncInfo, mockSyncConfig);
+
+        expect(result.operations?.map(operation => operation.id)).toEqual([
+          "op-fetched",
+          "op-stored",
+        ]);
+      });
+
+      it("returns the left-out operation on the sync that reads its block with the balance", async () => {
+        const operationAfterBalanceBlock = fetchedOperationAt(heightReadWithBalance + 1);
+        mockFetchedOperations({ operations: [operationAfterBalanceBlock] });
+        const firstSync = await performPublicSync(publicSyncInfo, mockSyncConfig);
+        mockLastBlockHeight(heightReadWithBalance + 1);
+
+        const secondSync = await performPublicSync(
+          {
+            ...publicSyncInfo,
+            initialAccount: { ...publicSyncInfo.initialAccount, ...firstSync } as AleoAccount,
+          },
+          mockSyncConfig,
+        );
+
+        expect(mockListOperations).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            options: expect.objectContaining({ cursor: String(storedOperation.blockHeight) }),
+          }),
+        );
+        expect(secondSync.operations?.map(operation => operation.id)).toEqual([
+          "op-fetched",
+          "op-stored",
+        ]);
+      });
+
+      it.each([
+        ["leaves out a token operation from a block after the one", heightReadWithBalance + 1, []],
+        ["keeps a token operation from the block", heightReadWithBalance, ["tx-token"]],
+      ])("%s read with the balance", async (_, blockHeight, expectedHashes) => {
+        coinConfig.setCoinConfig(() => mockConfigWithTokens);
+        const tokenOperation = getMockedOperation({
+          hash: "tx-token",
+          blockHeight,
+          senders: ["aleo1sender"],
+          recipients: [MOCK_ALEO_ADDRESS],
+          extra: {
+            transactionType: "public",
+            functionId: "transfer_public",
+            programId: MOCK_TOKEN_PROGRAM_ID,
+          },
+        });
+        mockFetchedOperations({ tokenOperations: [tokenOperation] });
+
+        const result = await performPublicSync(publicSyncInfo, mockSyncConfig);
+
+        const tokenOperationHashes = (result.subAccounts ?? []).flatMap(subAccount =>
+          subAccount.operations.map(operation => operation.hash),
+        );
+        expect(tokenOperationHashes).toEqual(expectedHashes);
+      });
     });
 
     describe("staking migration and gating", () => {
@@ -2960,28 +3116,12 @@ describe("sync.ts", () => {
     });
 
     describe("conversions", () => {
-      const CONVERSION_HASH = "tx-conversion";
       const { PUBLIC_TO_PRIVATE, PRIVATE_TO_PUBLIC } = EXPLORER_TRANSFER_TYPES;
 
-      const makeConversionOperation = (
-        functionId: string,
-        type: "IN" | "OUT",
-        transactionType: "public" | "private",
-      ) => {
-        return getMockedOperation({
-          type,
-          id: `account-${CONVERSION_HASH}-${type}`,
-          hash: CONVERSION_HASH,
-          value: new BigNumber(5000),
-          fee: new BigNumber(0),
-          extra: { functionId, transactionType },
-        });
-      };
-
       describe("public to private", () => {
-        const pendingOut = makeConversionOperation(PUBLIC_TO_PRIVATE, "OUT", "public");
-        const publicOut = makeConversionOperation(PUBLIC_TO_PRIVATE, "OUT", "public");
-        const privateIn = makeConversionOperation(PUBLIC_TO_PRIVATE, "IN", "private");
+        const pendingOut = getMockedConversionOperation(PUBLIC_TO_PRIVATE, "OUT", "public");
+        const publicOut = getMockedConversionOperation(PUBLIC_TO_PRIVATE, "OUT", "public");
+        const privateIn = getMockedConversionOperation(PUBLIC_TO_PRIVATE, "IN", "private");
 
         it("keeps the balances while no side shows the conversion", () => {
           const synced = makeAccountWithRecords({
@@ -3016,26 +3156,30 @@ describe("sync.ts", () => {
         it("does not count the amount twice when the records already hold the output record", () => {
           const synced = makeAccountWithRecords({
             transparent: 1573,
-            records: [3858],
+            records: [3858, makeConversionRecord(5000)],
             operations: [publicOut],
             pendingOperations: [pendingOut],
           });
-          const withOutputRecord: AleoAccount = {
-            ...synced,
-            aleoResources: {
-              ...synced.aleoResources!,
-              privateBalance: new BigNumber(8858),
-              unspentPrivateRecords: [
-                makeUnspentRecord(3858),
-                makeUnspentRecord(5000, ` ${CONVERSION_HASH} `),
-              ],
-            },
-          };
 
-          const result = postSync(withOutputRecord, withOutputRecord);
+          const result = postSync(synced, synced);
 
           expect(result.pendingOperations).toEqual([pendingOut]);
           expect(result.aleoResources?.privateBalance).toEqual(new BigNumber(8858));
+        });
+
+        it("takes the amount off the private side while only the records show the conversion", () => {
+          const synced = makeAccountWithRecords({
+            transparent: 6573,
+            records: [3858, makeConversionRecord(5000)],
+            pendingOperations: [pendingOut],
+          });
+
+          const result = postSync(synced, synced);
+
+          expect(result.pendingOperations).toEqual([pendingOut]);
+          expect(result.aleoResources?.privateBalance).toEqual(new BigNumber(3858));
+          expect(result.spendableBalance).toEqual(new BigNumber(10431));
+          expect(result.balance).toEqual(new BigNumber(10431));
         });
 
         it("removes the pending conversion when the private side shows it", () => {
@@ -3131,12 +3275,11 @@ describe("sync.ts", () => {
       });
 
       describe("private to public", () => {
-        const pendingOut = {
-          ...makeConversionOperation(PRIVATE_TO_PUBLIC, "OUT", "private"),
+        const pendingOut = getMockedConversionOperation(PRIVATE_TO_PUBLIC, "OUT", "private", {
           fee: new BigNumber(7),
-        };
-        const publicIn = makeConversionOperation(PRIVATE_TO_PUBLIC, "IN", "public");
-        const privateOut = makeConversionOperation(PRIVATE_TO_PUBLIC, "OUT", "private");
+        });
+        const publicIn = getMockedConversionOperation(PRIVATE_TO_PUBLIC, "IN", "public");
+        const privateOut = getMockedConversionOperation(PRIVATE_TO_PUBLIC, "OUT", "private");
 
         it("keeps the balances while no side shows the conversion", () => {
           const synced = makeAccountWithRecords({
@@ -3166,6 +3309,36 @@ describe("sync.ts", () => {
           expect(result.aleoResources?.privateBalance).toEqual(new BigNumber(3851));
           expect(result.spendableBalance).toEqual(new BigNumber(10424));
           expect(result.balance).toEqual(new BigNumber(10424));
+        });
+
+        it("does not take the amount off twice when the records already show the spend", () => {
+          const synced = makeAccountWithRecords({
+            transparent: 6573,
+            records: [makeConversionRecord(3851)],
+            operations: [publicIn],
+            pendingOperations: [pendingOut],
+          });
+
+          const result = postSync(synced, synced);
+
+          expect(result.pendingOperations).toEqual([pendingOut]);
+          expect(result.aleoResources?.privateBalance).toEqual(new BigNumber(3851));
+          expect(result.balance).toEqual(new BigNumber(10424));
+        });
+
+        it("keeps the amount and the fee on the private side while only the records show the conversion", () => {
+          const synced = makeAccountWithRecords({
+            transparent: 1573,
+            records: [makeConversionRecord(3851)],
+            pendingOperations: [pendingOut],
+          });
+
+          const result = postSync(synced, synced);
+
+          expect(result.pendingOperations).toEqual([pendingOut]);
+          expect(result.aleoResources?.privateBalance).toEqual(new BigNumber(8858));
+          expect(result.spendableBalance).toEqual(new BigNumber(10431));
+          expect(result.balance).toEqual(new BigNumber(10431));
         });
 
         it("removes the pending conversion when the private side shows it", () => {
@@ -3207,8 +3380,8 @@ describe("sync.ts", () => {
     };
     const syncStartedAt = new Date("2026-01-01T10:00:00Z");
     const newerSyncLandedAt = new Date("2026-01-01T10:05:00Z");
-    const recordOf100 = { ...mockUnspentRecord1, microcredits: "100" };
-    const recordOf300 = { ...mockUnspentRecord1, microcredits: "300" };
+    const recordOf100 = makeUnspentRecord(100);
+    const recordOf300 = makeUnspentRecord(300);
 
     // A sync computes its shape from the account it started with; the updater it emits is
     // applied to whatever the store holds by the time it lands.
@@ -3292,6 +3465,78 @@ describe("sync.ts", () => {
           unbondingBalance: new BigNumber(20000),
           unbondingHeight: 300,
         });
+      });
+    });
+
+    describe("when a public sync showed a conversion while a private sync was running", () => {
+      const { PRIVATE_TO_PUBLIC } = EXPLORER_TRANSFER_TYPES;
+      const pendingOut = getMockedConversionOperation(PRIVATE_TO_PUBLIC, "OUT", "private");
+      const publicIn = getMockedConversionOperation(PRIVATE_TO_PUBLIC, "IN", "public", {
+        date: new Date("2026-01-01T10:04:00Z"),
+      });
+      const olderPrivateOperation = getMockedOperation({
+        id: "js:2:aleo:aleo1test:older-IN",
+        hash: "tx-older",
+        type: "IN",
+        date: new Date("2026-01-01T09:00:00Z"),
+        extra: { functionId: "transfer_private", transactionType: "private" },
+      });
+
+      const accountBeforeConversion = makeAccountWithRecords({
+        transparent: 1573,
+        records: [8858],
+        operations: [olderPrivateOperation],
+        pendingOperations: [pendingOut],
+      });
+      const afterPublicSync: AleoAccount = {
+        ...accountBeforeConversion,
+        operations: [publicIn, olderPrivateOperation],
+        lastSyncDate: newerSyncLandedAt,
+        aleoResources: {
+          ...accountBeforeConversion.aleoResources!,
+          transparentBalance: new BigNumber(6573),
+          lastPrivateSyncDate: syncStartedAt,
+        },
+      };
+      const privateSyncShape: Partial<AleoAccount> = {
+        operations: [olderPrivateOperation],
+        operationsCount: 1,
+        lastSyncDate: syncStartedAt,
+        aleoResources: {
+          ...accountBeforeConversion.aleoResources!,
+          privateBalance: new BigNumber(3858),
+          unspentPrivateRecords: [makeConversionRecord(3858)],
+          lastPrivateSyncDate: newerSyncLandedAt,
+        },
+      };
+
+      it("keeps the public operations of the newer public sync", () => {
+        const result = postSync(afterPublicSync, { ...afterPublicSync, ...privateSyncShape });
+
+        expect(result.operations).toEqual([publicIn, olderPrivateOperation]);
+        expect(result.operationsCount).toBe(2);
+      });
+
+      it("keeps the total of the conversion", () => {
+        const result = postSync(afterPublicSync, { ...afterPublicSync, ...privateSyncShape });
+
+        expect(result.aleoResources).toMatchObject({
+          transparentBalance: new BigNumber(6573),
+          privateBalance: new BigNumber(3858),
+        });
+        expect(result.balance).toEqual(new BigNumber(10431));
+      });
+
+      it("takes the operations of a landing shape with the newer public sync", () => {
+        const publicSyncShape: Partial<AleoAccount> = {
+          operations: [olderPrivateOperation],
+          operationsCount: 1,
+          lastSyncDate: new Date("2026-01-01T10:10:00Z"),
+        };
+
+        const result = postSync(afterPublicSync, { ...afterPublicSync, ...publicSyncShape });
+
+        expect(result.operations).toEqual([olderPrivateOperation]);
       });
     });
 
