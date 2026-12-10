@@ -1051,6 +1051,29 @@ describe("genericPrepareTransaction", () => {
     });
   });
 
+  describe("Algorand: computeIntentType forwarding", () => {
+    it("forwards Algorand's computeIntentType to transactionToIntent for an opt-in", async () => {
+      const { computeIntentType } = await import("../../../families/algorand/bridge/api");
+      (getBridgeApi as jest.Mock).mockResolvedValue({ computeIntentType });
+      (getCoinModuleApi as jest.Mock).mockReturnValue({
+        estimateFees: jest.fn().mockResolvedValue({ value: 1000n }),
+      });
+
+      const algorandAccount = { ...account, currency: { id: "algorand" } } as any;
+      const optIn = { ...baseTransaction, family: "algorand", mode: "optIn" } as any;
+      const prepareTransaction = genericPrepareTransaction("mainnet", "algorand");
+      await prepareTransaction(algorandAccount, optIn);
+
+      expect(transactionToIntent).toHaveBeenCalledWith(
+        algorandAccount,
+        expect.objectContaining({ mode: "optIn" }),
+        computeIntentType,
+        expect.any(Function),
+        undefined,
+      );
+    });
+  });
+
   describe("Cosmos: memo and validator addresses reach the fee estimation", () => {
     const cosmos = getCryptoCurrencyById("cosmos");
     const cosmosAccount = {

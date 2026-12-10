@@ -5,6 +5,7 @@ import { genericSignOperation } from "../signOperation";
 import { FeeNotLoaded, UserRefusedOnDevice } from "@ledgerhq/ledger-wallet-framework/errors";
 import { getCoinModuleApi } from "../api";
 import { getBridgeApi } from "../bridge";
+import { createTransaction } from "../createTransaction";
 import { buildOptimisticOperation } from "../utils";
 import { getCryptoCurrencyById } from "@domain/entity-currency-crypto";
 import { ExpertModeRequired } from "@ledgerhq/coin-cosmos/errors";
@@ -350,6 +351,48 @@ describe("genericSignOperation", () => {
       expect(craftTransaction).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ type: "finalize_unstake" }),
+        expect.anything(),
+      );
+    });
+  });
+
+  describe("Algorand: opt-in on the default transaction", () => {
+    it("crafts an optIn intent without a next-sequence read", async () => {
+      const { default: algorandBridgeApi } = await import("../../../families/algorand/bridge/api");
+      (getBridgeApi as jest.Mock).mockResolvedValue(algorandBridgeApi);
+      const getNextSequence = jest.fn();
+      (getCoinModuleApi as jest.Mock).mockReturnValue({
+        craftTransaction,
+        craftTransactionData,
+        combine: jest.fn().mockResolvedValue("signedTx"),
+        getNextSequence,
+      });
+
+      const algorandAccount = {
+        type: "Account",
+        freshAddressPath: "44'/283'/0'/0'/0'",
+        freshAddress: "ALGO_ADDRESS",
+        currency: getCryptoCurrencyById("algorand"),
+      } as any;
+      const optIn = {
+        ...createTransaction(algorandAccount),
+        fees: new BigNumber(1000),
+        mode: "optIn",
+        assetReference: "31566704",
+        assetOwner: "ALGO_ADDRESS",
+      } as any;
+
+      const signOperation = genericSignOperation("mainnet", "algorand")(mockSignerContext);
+      await lastValueFrom(
+        signOperation({ account: algorandAccount, transaction: optIn, deviceId: "" }).pipe(
+          toArray(),
+        ),
+      );
+
+      expect(getNextSequence).toHaveBeenCalledTimes(0);
+      expect(craftTransaction).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ type: "optIn", sequence: 0n }),
         expect.anything(),
       );
     });
