@@ -1,6 +1,8 @@
 import BigNumber from "bignumber.js";
 import type { Operation as CoinFrameworkOperation } from "@ledgerhq/coin-module-framework/api/index";
-import type { AleoOperation } from "../../types";
+import type { AleoOperation, AleoTransactionType } from "../../types";
+
+export const MOCK_CONVERSION_HASH = "tx-conversion";
 
 export function getMockedCoinFrameworkOperation(
   overrides?: Partial<CoinFrameworkOperation>,
@@ -53,4 +55,21 @@ export function getMockedOperation(overrides?: Partial<AleoOperation>): AleoOper
     },
     ...overrides,
   };
+}
+
+export function getMockedConversionOperation(
+  functionId: string,
+  type: "IN" | "OUT",
+  transactionType: AleoTransactionType,
+  overrides?: Partial<AleoOperation>,
+): AleoOperation {
+  return getMockedOperation({
+    type,
+    id: `js:2:aleo:aleo1test:-${MOCK_CONVERSION_HASH}-${type}`,
+    hash: MOCK_CONVERSION_HASH,
+    value: new BigNumber(5000),
+    fee: new BigNumber(0),
+    extra: { functionId, transactionType },
+    ...overrides,
+  });
 }

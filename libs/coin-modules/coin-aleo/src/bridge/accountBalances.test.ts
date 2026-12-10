@@ -1,6 +1,7 @@
 import BigNumber from "bignumber.js";
 import type { Operation } from "@ledgerhq/types-live";
 import { isValidAccountBalances } from "@ledgerhq/ledger-wallet-framework/account/balances";
+import { getMockedConversionOperation } from "../__tests__/fixtures/operation.fixture";
 import type { AleoAccount, AleoTokenAccount } from "../types";
 import { aleoAccountBalances } from "./accountBalances";
 
@@ -22,20 +23,6 @@ const pendingOp = (
       ...(stakedAmount !== undefined && { stakedAmount: bn(stakedAmount) }),
     },
   }) as unknown as Operation;
-
-const makeConversion = (
-  functionId: string,
-  type: "IN" | "OUT",
-  transactionType: "public" | "private",
-): Operation => {
-  return {
-    type,
-    hash: "tx-conversion",
-    value: bn(30),
-    fee: bn(2),
-    extra: { functionId, transactionType },
-  } as unknown as Operation;
-};
 
 const tokenAccount = (overrides: Partial<AleoTokenAccount> = {}): AleoTokenAccount =>
   ({
@@ -145,7 +132,10 @@ describe("aleoAccountBalances", () => {
     });
 
     it("locks a pending conversion that no side shows yet", () => {
-      const pending = makeConversion("transfer_public_to_private", "OUT", "public");
+      const pending = getMockedConversionOperation("transfer_public_to_private", "OUT", "public", {
+        value: bn(30),
+        fee: bn(2),
+      });
 
       const [publicRow, privateRow] = rowsOf({
         ...account({ pendingOperations: [pending] }),
@@ -157,11 +147,11 @@ describe("aleoAccountBalances", () => {
     });
 
     it("locks nothing for a public to private conversion that the public side shows", () => {
-      const pending = makeConversion("transfer_public_to_private", "OUT", "public");
+      const pending = getMockedConversionOperation("transfer_public_to_private", "OUT", "public");
 
       const [publicRow, privateRow] = rowsOf({
         ...account({ pendingOperations: [pending] }),
-        operations: [makeConversion("transfer_public_to_private", "OUT", "public")],
+        operations: [getMockedConversionOperation("transfer_public_to_private", "OUT", "public")],
       });
 
       expect(publicRow.locked).toEqual(bn(0));
@@ -169,11 +159,11 @@ describe("aleoAccountBalances", () => {
     });
 
     it("locks nothing for a private to public conversion that the public side shows", () => {
-      const pending = makeConversion("transfer_private_to_public", "OUT", "private");
+      const pending = getMockedConversionOperation("transfer_private_to_public", "OUT", "private");
 
       const [publicRow, privateRow] = rowsOf({
         ...account({ pendingOperations: [pending] }),
-        operations: [makeConversion("transfer_private_to_public", "IN", "public")],
+        operations: [getMockedConversionOperation("transfer_private_to_public", "IN", "public")],
       });
 
       expect(publicRow.locked).toEqual(bn(0));
