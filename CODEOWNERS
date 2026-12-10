@@ -372,6 +372,7 @@ libs/coin-modules/coin-icon/                                             @ledger
 libs/coin-modules/coin-multiversx/                                       @ledgerhq/ledger-partner-blockydevs @ledgerhq/ledger-third-party-leads
 libs/coin-modules/coin-casper/                                           @ledgerhq/ledger-partner-blockydevs @ledgerhq/ledger-third-party-leads
 libs/live-signer-aleo/                                                   @ledgerhq/ledger-partner-blockydevs @ledgerhq/ledger-third-party-leads
+libs/live-signer-casper/                                                 @ledgerhq/ledger-partner-blockydevs @ledgerhq/ledger-third-party-leads
 
 ## Blockchain support 3
 libs/coin-modules/coin-sui/                                              @ledgerhq/ledger-partner-hoodies @ledgerhq/ledger-third-party-leads

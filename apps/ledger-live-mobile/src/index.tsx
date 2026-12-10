@@ -118,6 +118,7 @@ import { LinkingProviderWrapper } from "~/components/LinkingProviderWrapper";
 import { setPolkadotLdmkEnabled } from "@ledgerhq/live-common/families/polkadot/setup";
 import { setXrpLdmkEnabled } from "@ledgerhq/live-common/families/xrp/setup";
 import { setTronLdmkEnabled } from "@ledgerhq/live-common/families/tron/setup";
+import { setCasperLdmkEnabled } from "@ledgerhq/live-common/hw/casperLdmk";
 import { resolveSuiTransport, setSuiTransport } from "@ledgerhq/live-common/families/sui/setup";
 import useCheckAccountWithFunds from "./logic/postOnboarding/useCheckAccountWithFunds";
 import { useAutoFinishPostOnboarding } from "LLM/features/PostOnboarding/hooks/useAutoFinishPostOnboarding";
@@ -202,6 +203,7 @@ function App() {
   const ldmkPolkadotSignerFeatureFlag = useFeature("ldmkPolkadotSigner");
   const ldmkXrpSignerFeatureFlag = useFeature("ldmkXrpSigner");
   const ldmkTronSignerFeatureFlag = useFeature("ldmkTronSigner");
+  const ldmkCasperSignerFeatureFlag = useFeature("ldmkCasperSigner");
   const suiTransportFeatureFlag = useFeature("suiTransport");
   const datadogAutoInstrumentation: AutoInstrumentationConfiguration = useMemo(
     () => ({
@@ -255,6 +257,12 @@ function App() {
       setTronLdmkEnabled(ldmkTronSignerFeatureFlag.enabled);
     }
   }, [ldmkTronSignerFeatureFlag]);
+
+  useEffect(() => {
+    if (typeof ldmkCasperSignerFeatureFlag?.enabled === "boolean") {
+      setCasperLdmkEnabled(ldmkCasperSignerFeatureFlag.enabled);
+    }
+  }, [ldmkCasperSignerFeatureFlag]);
 
   useEffect(() => {
     setSuiTransport(resolveSuiTransport(suiTransportFeatureFlag));
