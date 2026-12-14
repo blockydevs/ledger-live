@@ -19,7 +19,7 @@ import invariant from "invariant";
 import { AleoApiConfigurationResetError } from "../errors";
 import { lastBlock } from "../logic";
 import { aleoAccountBalances } from "./accountBalances";
-import { getPublicBalance } from "../logic/getPublicBalance";
+import { getPublicBalanceWithHeight } from "../logic/getPublicBalance";
 import {
   extractViewKey,
   isProvableApiConfigured,
@@ -94,13 +94,17 @@ export async function performPublicSync(
   });
   const config = resolveConfig(currency.id);
 
-  const [balances, latestBlock, stakingPosition] = await Promise.all([
-    getPublicBalance(config, address),
-    lastBlock(config),
-    config.enableStaking ? getStakingPosition(config, address) : undefined,
-  ]);
+  const [{ balances, height: heightReadWithBalance }, latestBlock, stakingPosition] =
+    await Promise.all([
+      getPublicBalanceWithHeight(config, address),
+      lastBlock(config),
+      config.enableStaking ? getStakingPosition(config, address) : undefined,
+    ]);
 
-  const blockHeight = latestBlock?.height ?? initialAccount?.blockHeight ?? 0;
+  const blockHeight = Math.max(
+    latestBlock?.height ?? initialAccount?.blockHeight ?? 0,
+    heightReadWithBalance,
+  );
   const nativeBalance = balances.find(b => b.asset.type === "native")?.value ?? BigInt(0);
   const transparentBalance = new BigNumber(nativeBalance.toString());
 
@@ -156,11 +160,8 @@ export async function performPublicSync(
   });
 
   // The transaction list can show a block before the node counts it in the balance.
-  const heightReadWithBalance = latestBlock?.height;
   const isCountedInBalance = (operation: AleoOperation) =>
-    heightReadWithBalance === undefined ||
-    typeof operation.blockHeight !== "number" ||
-    operation.blockHeight <= heightReadWithBalance;
+    typeof operation.blockHeight !== "number" || operation.blockHeight <= heightReadWithBalance;
   const latestAccountPublicOperations = {
     ...fetchedPublicOperations,
     operations: fetchedPublicOperations.operations.filter(isCountedInBalance),

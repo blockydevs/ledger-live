@@ -2,6 +2,7 @@ import network from "@ledgerhq/live-network";
 import type { LiveNetworkResponse } from "@ledgerhq/live-network/network";
 import type {
   AleoLatestBlockResponse,
+  AleoMappingValueWithHeightResponse,
   AleoPublicTransactionDetailsResponse,
   AleoPublicTransactionsResponse,
   AleoRecordScannerStatusResponse,
@@ -36,6 +37,20 @@ async function getAccountBalance(config: AleoCoinConfig, address: string): Promi
   const res = await network<string | null>({
     method: "GET",
     url: `${apiUrls.node}/v2/${networkType}/program/${PROGRAM_ID.CREDITS}/mapping/account/${address}`,
+  });
+
+  return res.data;
+}
+
+async function getAccountBalanceWithHeight(
+  config: AleoCoinConfig,
+  address: string,
+): Promise<AleoMappingValueWithHeightResponse> {
+  const { apiUrls, networkType } = config;
+
+  const res = await network<AleoMappingValueWithHeightResponse>({
+    method: "GET",
+    url: `${apiUrls.node}/v2/${networkType}/program/${PROGRAM_ID.CREDITS}/mapping/account/${address}?metadata=true`,
   });
 
   return res.data;
@@ -401,6 +416,7 @@ async function submitEncryptedDelegatedProvingRequest({
 export const apiClient = {
   getLatestBlock,
   getAccountBalance,
+  getAccountBalanceWithHeight,
   getBondedMapping,
   getUnbondingMapping,
   getWithdrawMapping,

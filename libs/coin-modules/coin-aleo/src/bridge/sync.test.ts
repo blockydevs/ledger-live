@@ -5,7 +5,7 @@ import { log } from "@ledgerhq/logs";
 import { SyncConfig, DerivationMode } from "@ledgerhq/types-live";
 import { firstValueFrom, toArray, type Observable } from "rxjs";
 import { SYNC_TYPE_TRANSPARENT, SYNC_TYPE_SHIELDED } from "@ledgerhq/types-live";
-import { getPublicBalance } from "../logic/getPublicBalance";
+import { getPublicBalanceWithHeight } from "../logic/getPublicBalance";
 import { lastBlock } from "../logic";
 import { listOperations } from "./listOperations";
 import {
@@ -92,7 +92,7 @@ jest.mock("@ledgerhq/logs", () => ({
 }));
 
 const mockGetSyncHash = jest.mocked(getSyncHash);
-const mockGetPublicBalance = jest.mocked(getPublicBalance);
+const mockGetPublicBalanceWithHeight = jest.mocked(getPublicBalanceWithHeight);
 const mockLastBlock = jest.mocked(lastBlock);
 const mockGetStakingPosition = jest.mocked(getStakingPosition);
 const mockListOperations = jest.mocked(listOperations);
@@ -121,6 +121,12 @@ const mockLastBlockHeight = (height: number) =>
     height,
     hash: "mock-block-hash",
     time: new Date("2024-01-01"),
+  });
+
+const mockPublicBalance = (microcredits: bigint | null, height: number) =>
+  mockGetPublicBalanceWithHeight.mockResolvedValue({
+    balances: microcredits === null ? [] : [{ asset: { type: "native" }, value: microcredits }],
+    height,
   });
 
 const makeUnspentRecord = (microcredits: number, transactionId = "tx-older") => {
@@ -220,12 +226,7 @@ describe("sync.ts", () => {
     mockGetSyncHash.mockResolvedValue(mockSyncHash);
     coinConfig.setCoinConfig(() => mockConfig);
 
-    mockGetPublicBalance.mockResolvedValue([
-      {
-        asset: { type: "native" as const },
-        value: BigInt(mockAccount.balance.toString()),
-      },
-    ]);
+    mockPublicBalance(BigInt(mockAccount.balance.toString()), 100);
 
     mockLastBlock.mockResolvedValue({
       height: 100,
@@ -311,7 +312,7 @@ describe("sync.ts", () => {
     });
 
     it("should handle empty balance array", async () => {
-      mockGetPublicBalance.mockResolvedValue([]);
+      mockPublicBalance(null, 100);
 
       const result = await performPublicSync(
         {
@@ -331,12 +332,7 @@ describe("sync.ts", () => {
 
     it("should update balance when it changes", async () => {
       const mockUpdatedBalance = 10;
-      mockGetPublicBalance.mockResolvedValue([
-        {
-          asset: { type: "native" as const },
-          value: BigInt(mockUpdatedBalance),
-        },
-      ]);
+      mockPublicBalance(BigInt(mockUpdatedBalance), 100);
 
       const result = await performPublicSync(
         {
@@ -453,13 +449,7 @@ describe("sync.ts", () => {
         operations: [oldOperation],
       };
 
-      mockGetPublicBalance.mockResolvedValue([
-        {
-          asset: { type: "native" as const },
-          value: BigInt(1000),
-        },
-      ]);
-      mockLastBlockHeight(200);
+      mockPublicBalance(BigInt(1000), 200);
 
       mockListOperations.mockResolvedValue({
         operations: [newOperation as any],
@@ -488,7 +478,7 @@ describe("sync.ts", () => {
     });
 
     it("should propagate errors", async () => {
-      mockGetPublicBalance.mockRejectedValue(new Error("Network timeout"));
+      mockGetPublicBalanceWithHeight.mockRejectedValue(new Error("Network timeout"));
 
       await expect(
         performPublicSync(
@@ -507,6 +497,7 @@ describe("sync.ts", () => {
 
     it("should fall back to initialAccount.blockHeight when lastBlock returns null", async () => {
       mockLastBlock.mockResolvedValue(null as any);
+      mockPublicBalance(BigInt(1000), 40);
       const accountWithBlockHeight = { ...mockInitialAccount, blockHeight: 42 };
 
       const result = await performPublicSync(
@@ -524,8 +515,9 @@ describe("sync.ts", () => {
       expect(result.blockHeight).toBe(42);
     });
 
-    it("should fall back to 0 for blockHeight when lastBlock returns null and there is no initialAccount", async () => {
+    it("should use the block of the balance for blockHeight when lastBlock returns null and there is no initialAccount", async () => {
       mockLastBlock.mockResolvedValue(null as any);
+      mockPublicBalance(BigInt(1000), 40);
 
       const result = await performPublicSync(
         {
@@ -539,7 +531,7 @@ describe("sync.ts", () => {
         mockSyncConfig,
       );
 
-      expect(result.blockHeight).toBe(0);
+      expect(result.blockHeight).toBe(40);
     });
 
     it("should treat undefined operations as empty array", async () => {
@@ -671,7 +663,7 @@ describe("sync.ts", () => {
         });
 
       beforeEach(() => {
-        mockLastBlockHeight(heightReadWithBalance);
+        mockPublicBalance(BigInt(1000), heightReadWithBalance);
       });
 
       it("leaves out an operation from a block after the one read with the balance", async () => {
@@ -697,23 +689,11 @@ describe("sync.ts", () => {
         ]);
       });
 
-      it("keeps every fetched operation when the node gives no block", async () => {
-        mockLastBlock.mockResolvedValue(null as never);
-        mockFetchedOperations({ operations: [fetchedOperationAt(heightReadWithBalance + 1)] });
-
-        const result = await performPublicSync(publicSyncInfo, mockSyncConfig);
-
-        expect(result.operations?.map(operation => operation.id)).toEqual([
-          "op-fetched",
-          "op-stored",
-        ]);
-      });
-
       it("returns the left-out operation on the sync that reads its block with the balance", async () => {
         const operationAfterBalanceBlock = fetchedOperationAt(heightReadWithBalance + 1);
         mockFetchedOperations({ operations: [operationAfterBalanceBlock] });
         const firstSync = await performPublicSync(publicSyncInfo, mockSyncConfig);
-        mockLastBlockHeight(heightReadWithBalance + 1);
+        mockPublicBalance(BigInt(1000), heightReadWithBalance + 1);
 
         const secondSync = await performPublicSync(
           {
@@ -733,6 +713,118 @@ describe("sync.ts", () => {
           "op-stored",
         ]);
       });
+
+      it("keeps an operation from the block of the balance when the latest block is older", async () => {
+        mockPublicBalance(BigInt(1000), 101);
+        mockLastBlockHeight(100);
+        mockFetchedOperations({ operations: [fetchedOperationAt(101)] });
+
+        const result = await performPublicSync(publicSyncInfo, mockSyncConfig);
+
+        expect(result.operations?.map(operation => operation.id)).toEqual([
+          "op-fetched",
+          "op-stored",
+        ]);
+      });
+
+      it("leaves out an operation after the block of the balance when the latest block is newer", async () => {
+        mockPublicBalance(BigInt(1000), 100);
+        mockLastBlockHeight(102);
+        mockFetchedOperations({ operations: [fetchedOperationAt(101)] });
+
+        const result = await performPublicSync(publicSyncInfo, mockSyncConfig);
+
+        expect(result.operations?.map(operation => operation.id)).toEqual(["op-stored"]);
+      });
+
+      it("leaves out an operation after the block read for an account without a public balance", async () => {
+        mockPublicBalance(null, 100);
+        mockFetchedOperations({ operations: [fetchedOperationAt(101)] });
+
+        const result = await performPublicSync(publicSyncInfo, mockSyncConfig);
+
+        expect(result.operations?.map(operation => operation.id)).toEqual(["op-stored"]);
+      });
+
+      it("takes the block of the balance as blockHeight when the latest block is older", async () => {
+        mockPublicBalance(BigInt(1000), 101);
+        mockLastBlockHeight(100);
+
+        const result = await performPublicSync(publicSyncInfo, mockSyncConfig);
+
+        expect(result.blockHeight).toBe(101);
+      });
+
+      it.each([
+        {
+          direction: "public to private",
+          transparentBefore: 6573,
+          recordsBefore: 3858,
+          pendingFunction: EXPLORER_TRANSFER_TYPES.PUBLIC_TO_PRIVATE,
+          pendingSide: "public" as const,
+          publicOperationType: "OUT" as const,
+          nodeBalance: 1573,
+          expected: { transparent: 1573, private: 8858, total: 10431 },
+        },
+        {
+          direction: "private to public",
+          transparentBefore: 1573,
+          recordsBefore: 8858,
+          pendingFunction: EXPLORER_TRANSFER_TYPES.PRIVATE_TO_PUBLIC,
+          pendingSide: "private" as const,
+          publicOperationType: "IN" as const,
+          nodeBalance: 6573,
+          expected: { transparent: 6573, private: 3858, total: 10431 },
+        },
+      ])(
+        "keeps the total of a $direction conversion when the latest block is older than the block of the balance",
+        async ({
+          transparentBefore,
+          recordsBefore,
+          pendingFunction,
+          pendingSide,
+          publicOperationType,
+          nodeBalance,
+          expected,
+        }) => {
+          const before = {
+            ...makeAccountWithRecords({
+              transparent: transparentBefore,
+              records: [recordsBefore],
+              pendingOperations: [
+                getMockedConversionOperation(pendingFunction, "OUT", pendingSide),
+              ],
+              operations: [storedOperation],
+            }),
+            id: mockInitialAccount.id,
+            freshAddress: mockInitialAccount.freshAddress,
+            syncHash: mockSyncHash,
+          };
+          mockPublicBalance(BigInt(nodeBalance), 101);
+          mockLastBlockHeight(100);
+          mockFetchedOperations({
+            operations: [
+              getMockedConversionOperation(pendingFunction, publicOperationType, "public", {
+                blockHeight: 101,
+                accountId: mockInitialAccount.id,
+                date: new Date("2024-01-02"),
+              }),
+            ],
+          });
+
+          const shape = await performPublicSync(
+            { ...publicSyncInfo, initialAccount: before },
+            mockSyncConfig,
+          );
+          const result = postSync(before, { ...before, ...shape } as AleoAccount);
+
+          expect(result.aleoResources?.transparentBalance).toEqual(
+            new BigNumber(expected.transparent),
+          );
+          expect(result.aleoResources?.privateBalance).toEqual(new BigNumber(expected.private));
+          expect(result.balance).toEqual(new BigNumber(expected.total));
+        },
+      );
 
       it.each([
         ["leaves out a token operation from a block after the one", heightReadWithBalance + 1, []],
@@ -2295,7 +2387,7 @@ describe("sync.ts", () => {
     });
 
     it("createPublicSyncObservable errors when performPublicSync throws", async () => {
-      mockGetPublicBalance.mockRejectedValue(new Error("rpc down"));
+      mockGetPublicBalanceWithHeight.mockRejectedValue(new Error("rpc down"));
       const shape$ = createPublicSyncObservable(baseInfo, mockSyncConfig);
       await expect(firstValueFrom(shape$)).rejects.toThrow("rpc down");
     });
@@ -2885,7 +2977,7 @@ describe("sync.ts", () => {
     });
 
     it("makeGetAccountShape errors the outer observable when public sync throws", async () => {
-      mockGetPublicBalance.mockRejectedValue(new Error("Network failure"));
+      mockGetPublicBalanceWithHeight.mockRejectedValue(new Error("Network failure"));
 
       const shape$ = makeGetAccountShape()(baseInfo, { paginationConfig: {} });
 
@@ -3518,6 +3610,7 @@ describe("sync.ts", () => {
     });
 
     it("tags the shape emitted by makeGetAccountShape", async () => {
+      mockPublicBalance(BigInt(1000), listedConfirmedOp.blockHeight!);
       mockListOperations.mockResolvedValueOnce({
         operations: [listedConfirmedOp],
         tokenOperations: [],

@@ -55,6 +55,11 @@ export interface AleoTransition {
   function: string;
 }
 
+export interface AleoMappingValueWithHeightResponse {
+  data: string | null;
+  height: number;
+}
+
 export interface AleoLatestBlockResponse {
   block_hash: string;
   previous_hash: string;
