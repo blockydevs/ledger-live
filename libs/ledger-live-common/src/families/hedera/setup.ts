@@ -16,20 +16,13 @@ import type { Bridge } from "@ledgerhq/types-live";
 import { CreateSigner, createResolver, executeWithSigner } from "../../bridge/setup";
 import { getCurrencyConfiguration } from "../../config";
 import { isDmkTransport } from "../../hw/dmkUtils";
+import { isHederaLdmkEnabled } from "../../hw/hederaLdmkSigner";
 import { Resolver } from "../../hw/getAddress/types";
 import { withGenericTransactionSupport } from "./legacyBridgeAdapter";
 import { deriveAccountDescriptor } from "./deriveAccountDescriptor";
 
-let _hederaLdmkFFEnabled: boolean = false;
-
-// temporary solution to dynamically enable/disable the Hedera DMK signer,
-// to be removed together with useFeature("ldmkHederaSigner")
-export const setHederaLdmkEnabled = (enabled: boolean): void => {
-  _hederaLdmkFFEnabled = enabled;
-};
-
 export const createSigner: CreateSigner<HederaSigner> = (transport: Transport) => {
-  if (isDmkTransport(transport) && _hederaLdmkFFEnabled) {
+  if (isDmkTransport(transport) && isHederaLdmkEnabled()) {
     return new DmkSignerHedera(transport.dmk, transport.sessionId);
   }
   return new LegacySignerHedera(transport);

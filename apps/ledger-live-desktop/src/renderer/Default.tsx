@@ -65,7 +65,7 @@ import { LiftSplashOnAppAvailability } from "LLD/features/AppBlockers/components
 import { AppVersionBlocker } from "LLD/features/AppBlockers/components/AppVersionBlocker";
 import { setSolanaTxcEnabled } from "@ledgerhq/live-common/families/solana/setup";
 import { setCosmosLdmkEnabled } from "@ledgerhq/live-common/families/cosmos/setup";
-import { setHederaLdmkEnabled } from "@ledgerhq/live-common/families/hedera/setup";
+import { setHederaLdmkEnabled } from "@ledgerhq/live-common/hw/hederaLdmkSigner";
 import { setPolkadotLdmkEnabled } from "@ledgerhq/live-common/families/polkadot/setup";
 import { setXrpLdmkEnabled } from "@ledgerhq/live-common/families/xrp/setup";
 import { setTronLdmkEnabled } from "@ledgerhq/live-common/families/tron/setup";

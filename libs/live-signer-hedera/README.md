@@ -16,4 +16,4 @@ Ledger Hardware Wallet Hedera bindings implementing the coin-module `HederaSigne
 
 `app-hedera` takes a 4-byte little-endian key index, not a BIP32 path, and derives `m/44'/3030'/0'/0'/<index>'`. Ledger Live's `44/3030` path maps to index `0`; any other path is refused.
 
-`ledger-live-common/src/families/hedera/setup.ts` picks one per transport, gated by the `ldmkHederaSigner` flag (`setHederaLdmkEnabled`).
+`ledger-live-common/src/families/hedera/setup.ts` picks one per transport, gated by the `ldmkHederaSigner` flag (`setHederaLdmkEnabled` in `ledger-live-common/src/hw/hederaLdmkSigner.ts`).

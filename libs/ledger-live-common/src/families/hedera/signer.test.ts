@@ -4,7 +4,7 @@ import type { GetAddressOptions } from "@ledgerhq/ledger-wallet-framework/deriva
 import { DmkSignerHedera } from "@ledgerhq/live-signer-hedera";
 import { getSigner } from "../../bridge/generic-coin-framework/signer";
 import { coinModuleLoaders } from "../../coin-modules/loaders";
-import { setHederaLdmkEnabled } from "./setup";
+import { setHederaLdmkEnabled } from "../../hw/hederaLdmkSigner";
 import hederaSigner, { createSigner, hederaGetAddress } from "./signer";
 
 jest.mock("@ledgerhq/hw-app-hedera");

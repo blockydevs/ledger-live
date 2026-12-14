@@ -1,6 +1,7 @@
 import Transport from "@ledgerhq/hw-transport";
 import { DmkSignerHedera, LegacySignerHedera } from "@ledgerhq/live-signer-hedera";
-import { createSigner, setHederaLdmkEnabled } from "./setup";
+import { setHederaLdmkEnabled } from "../../hw/hederaLdmkSigner";
+import { createSigner } from "./setup";
 
 jest.mock("@ledgerhq/live-signer-hedera", () => ({
   DmkSignerHedera: jest.fn(),
