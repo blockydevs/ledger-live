@@ -1,9 +1,12 @@
+import { getCryptoCurrencyById } from "@domain/entity-currency-crypto";
 import { LiveConfig } from "@ledgerhq/live-config/LiveConfig";
 import { algorandConfig } from "../../families/algorand/config";
 import { getCoinFrameworkAccountBridge } from "./accountBridge";
 import { getCoinFrameworkCurrencyBridge } from "./currencyBridge";
 import { isGenericCoinFrameworkFamily } from "./genericCoinFrameworkFamilies";
+import { registerAllCoins } from "../../coin-modules/load-all-coins";
 import { coinModuleLoaders } from "../../coin-modules/loaders";
+import { hasLocalApi, localApiServesAccountData } from "../../coin-modules/registry";
 
 describe("Algorand coin framework layer", () => {
   const loader = coinModuleLoaders.find(({ family }) => family === "algorand");
@@ -22,6 +25,14 @@ describe("Algorand coin framework layer", () => {
 
   it("stays off the generic coin framework", () => {
     expect(isGenericCoinFrameworkFamily("algorand")).toBe(false);
+  });
+
+  it("ships a local api that the account data layer does not read", () => {
+    registerAllCoins();
+    const algorand = getCryptoCurrencyById("algorand");
+
+    expect(hasLocalApi(algorand)).toBe(true);
+    expect(localApiServesAccountData(algorand)).toBe(false);
   });
 
   it("has a node and an indexer in its default configuration", () => {
