@@ -129,6 +129,23 @@ describe("createTransaction", () => {
     });
   });
 
+  it("returns the Algorand default native send transaction with a zero nonce", () => {
+    const account = {
+      type: "Account",
+      currency: getCryptoCurrencyById("algorand"),
+    } as unknown as Account;
+
+    expect(createTransaction(account)).toEqual({
+      family: "algorand",
+      amount: new BigNumber(0),
+      recipient: "",
+      fees: null,
+      useAllAmount: false,
+      mode: "send",
+      nonce: new BigNumber(0),
+    });
+  });
+
   it("returns the Stacks default native send transaction", () => {
     const account = {
       type: "Account",
