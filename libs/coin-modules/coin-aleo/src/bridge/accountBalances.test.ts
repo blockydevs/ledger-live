@@ -1,6 +1,7 @@
 import BigNumber from "bignumber.js";
 import type { Operation } from "@ledgerhq/types-live";
 import { isValidAccountBalances } from "@ledgerhq/ledger-wallet-framework/account/balances";
+import { getMockedConversionOperation } from "../__tests__/fixtures/operation.fixture";
 import type { AleoAccount, AleoTokenAccount } from "../types";
 import { aleoAccountBalances } from "./accountBalances";
 
@@ -128,6 +129,45 @@ describe("aleoAccountBalances", () => {
       );
 
       expect(publicRow.locked).toEqual(bn(104));
+    });
+
+    it("locks a pending conversion that no side shows yet", () => {
+      const pending = getMockedConversionOperation("transfer_public_to_private", "OUT", "public", {
+        value: bn(30),
+        fee: bn(2),
+      });
+
+      const [publicRow, privateRow] = rowsOf({
+        ...account({ pendingOperations: [pending] }),
+        operations: [],
+      });
+
+      expect(publicRow.locked).toEqual(bn(32));
+      expect(privateRow.locked).toEqual(bn(0));
+    });
+
+    it("locks nothing for a public to private conversion that the public side shows", () => {
+      const pending = getMockedConversionOperation("transfer_public_to_private", "OUT", "public");
+
+      const [publicRow, privateRow] = rowsOf({
+        ...account({ pendingOperations: [pending] }),
+        operations: [getMockedConversionOperation("transfer_public_to_private", "OUT", "public")],
+      });
+
+      expect(publicRow.locked).toEqual(bn(0));
+      expect(privateRow.locked).toEqual(bn(0));
+    });
+
+    it("locks nothing for a private to public conversion that the public side shows", () => {
+      const pending = getMockedConversionOperation("transfer_private_to_public", "OUT", "private");
+
+      const [publicRow, privateRow] = rowsOf({
+        ...account({ pendingOperations: [pending] }),
+        operations: [getMockedConversionOperation("transfer_private_to_public", "IN", "public")],
+      });
+
+      expect(publicRow.locked).toEqual(bn(0));
+      expect(privateRow.locked).toEqual(bn(0));
     });
 
     it("ignores incoming pending operations", () => {

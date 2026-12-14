@@ -5,6 +5,7 @@ import {
   clampLocked,
 } from "@ledgerhq/ledger-wallet-framework/account/balances";
 import type { AleoAccount, AleoOperationExtra, AleoTokenAccount } from "../types";
+import { getFrozenConversions } from "./utils";
 
 type Operation = AleoAccount["pendingOperations"][number];
 type Visibility = "public" | "private";
@@ -73,7 +74,9 @@ export function aleoAccountBalances(account: AleoAccount): AccountBalancesResult
   if (!resources) return { tokens };
 
   const staked = (resources.bondedBalance ?? ZERO).plus(resources.unbondingBalance ?? ZERO);
-  const pending = account.pendingOperations ?? [];
+  const frozenConversions = new Set<Operation>(getFrozenConversions(account));
+  // The rows already show a frozen conversion.
+  const pending = (account.pendingOperations ?? []).filter(op => !frozenConversions.has(op));
 
   return {
     account: [

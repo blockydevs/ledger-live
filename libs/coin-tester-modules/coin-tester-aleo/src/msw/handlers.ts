@@ -1,7 +1,12 @@
 import { http, HttpResponse, type RequestHandler } from "msw";
 import { ALEO_FAKE_NODE, ALEO_NETWORK_TYPE } from "../constants";
 import { getAccountTransactionRows, transactionsAfterCursor } from "./indexer";
-import { fetchAccountBalanceV2, fetchLatestBlockV2, fetchTransactionV2 } from "./node";
+import {
+  fetchAccountBalanceV2,
+  fetchAccountBalanceWithHeightV2,
+  fetchLatestBlockV2,
+  fetchTransactionV2,
+} from "./node";
 import { handleProve, type ExpectedTransfer, type ProveRequestBody } from "./prove";
 import type { FakeScanner } from "./scanner";
 
@@ -29,9 +34,15 @@ export function buildAleoHandlers(
       }
     }),
 
-    http.get(`${V2}/program/credits.aleo/mapping/account/:address`, async ({ params }) => {
+    http.get(`${V2}/program/credits.aleo/mapping/account/:address`, async ({ params, request }) => {
       try {
-        return HttpResponse.json(await fetchAccountBalanceV2(String(params.address)));
+        const address = String(params.address);
+        const withMetadata = new URL(request.url).searchParams.get("metadata") === "true";
+        return HttpResponse.json(
+          withMetadata
+            ? await fetchAccountBalanceWithHeightV2(address)
+            : await fetchAccountBalanceV2(address),
+        );
       } catch (error) {
         return toFailure(error);
       }

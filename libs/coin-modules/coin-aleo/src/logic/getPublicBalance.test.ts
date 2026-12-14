@@ -1,11 +1,12 @@
 import { apiClient } from "../network/api";
 import { getMockedConfig } from "../__tests__/fixtures/config.fixture";
 import { getMockedAccount } from "../__tests__/fixtures/account.fixture";
-import { getPublicBalance } from "./getPublicBalance";
+import { getPublicBalance, getPublicBalanceWithHeight } from "./getPublicBalance";
 
 jest.mock("../network/api");
 
 const mockGetAccountBalance = jest.mocked(apiClient.getAccountBalance);
+const mockGetAccountBalanceWithHeight = jest.mocked(apiClient.getAccountBalanceWithHeight);
 
 describe("getPublicBalance", () => {
   const mockConfig = getMockedConfig("mainnet");
@@ -106,5 +107,49 @@ describe("getPublicBalance", () => {
     mockGetAccountBalance.mockResolvedValue("invalid");
 
     await expect(getPublicBalance(mockConfig, mockAccount.freshAddress)).rejects.toThrow();
+  });
+});
+
+describe("getPublicBalanceWithHeight", () => {
+  const mockConfig = getMockedConfig("mainnet");
+  const mockAccount = getMockedAccount();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("should return the balance and the height", async () => {
+    mockGetAccountBalanceWithHeight.mockResolvedValue({ data: "1000000u64", height: 123 });
+
+    const result = await getPublicBalanceWithHeight(mockConfig, mockAccount.freshAddress);
+
+    expect(result).toEqual({
+      balances: [{ asset: { type: "native" }, value: BigInt(1000000) }],
+      height: 123,
+    });
+    expect(mockGetAccountBalanceWithHeight).toHaveBeenCalledTimes(1);
+    expect(mockGetAccountBalanceWithHeight).toHaveBeenCalledWith(
+      mockConfig,
+      mockAccount.freshAddress,
+    );
+  });
+
+  it("should return an empty balance list and the height when data is null", async () => {
+    mockGetAccountBalanceWithHeight.mockResolvedValue({ data: null, height: 123 });
+
+    const result = await getPublicBalanceWithHeight(mockConfig, mockAccount.freshAddress);
+
+    expect(result).toEqual({ balances: [], height: 123 });
+  });
+
+  it.each([
+    ["a bare string", "1000000u64"],
+    ["a null", null],
+  ])("should throw when the response body is %s", async (_name, body) => {
+    mockGetAccountBalanceWithHeight.mockResolvedValue(body as never);
+
+    await expect(getPublicBalanceWithHeight(mockConfig, mockAccount.freshAddress)).rejects.toThrow(
+      "aleo: balance response has no height",
+    );
   });
 });

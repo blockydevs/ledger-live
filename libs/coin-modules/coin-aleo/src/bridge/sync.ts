@@ -19,7 +19,7 @@ import invariant from "invariant";
 import { AleoApiConfigurationResetError } from "../errors";
 import { lastBlock } from "../logic";
 import { aleoAccountBalances } from "./accountBalances";
-import { getPublicBalance } from "../logic/getPublicBalance";
+import { getPublicBalanceWithHeight } from "../logic/getPublicBalance";
 import {
   extractViewKey,
   isProvableApiConfigured,
@@ -27,11 +27,12 @@ import {
   isStakingOperation,
   splitPrivateAndPublicOperations,
   resolveConfig,
+  sumPrivateRecords,
   sumStakedBalance,
   toStakingResources,
 } from "../logic/utils";
 import { listOperations } from "./listOperations";
-import { getCalTokens } from "./utils";
+import { getCalTokens, getFrozenConversions, isConversion } from "./utils";
 import { aleoPrivateSyncProgress$ } from "./privateSyncProgress";
 import {
   accessProvableApi,
@@ -45,6 +46,7 @@ import {
   PROGRESS_AFTER_PARSING_RECORDS,
   PROGRESS_DONE,
   TOKEN_RECORD_NAME,
+  EXPLORER_TRANSFER_TYPES,
 } from "../constants";
 import type {
   AleoAccount,
@@ -92,13 +94,17 @@ export async function performPublicSync(
   });
   const config = resolveConfig(currency.id);
 
-  const [balances, latestBlock, stakingPosition] = await Promise.all([
-    getPublicBalance(config, address),
-    lastBlock(config),
-    config.enableStaking ? getStakingPosition(config, address) : undefined,
-  ]);
+  const [{ balances, height: heightReadWithBalance }, latestBlock, stakingPosition] =
+    await Promise.all([
+      getPublicBalanceWithHeight(config, address),
+      lastBlock(config),
+      config.enableStaking ? getStakingPosition(config, address) : undefined,
+    ]);
 
-  const blockHeight = latestBlock?.height ?? initialAccount?.blockHeight ?? 0;
+  const blockHeight = Math.max(
+    latestBlock?.height ?? initialAccount?.blockHeight ?? 0,
+    heightReadWithBalance,
+  );
   const nativeBalance = balances.find(b => b.asset.type === "native")?.value ?? BigInt(0);
   const transparentBalance = new BigNumber(nativeBalance.toString());
 
@@ -141,7 +147,7 @@ export async function performPublicSync(
       ? 0
       : (oldPublicOps[0]?.blockHeight ?? 0);
 
-  const latestAccountPublicOperations = await listOperations({
+  const fetchedPublicOperations = await listOperations({
     config,
     currencyId: currency.id,
     address,
@@ -152,6 +158,15 @@ export async function performPublicSync(
       ...(lastBlockHeight > 0 && { cursor: lastBlockHeight.toString() }),
     },
   });
+
+  // The transaction list can show a block before the node counts it in the balance.
+  const isCountedInBalance = (operation: AleoOperation) =>
+    typeof operation.blockHeight !== "number" || operation.blockHeight <= heightReadWithBalance;
+  const latestAccountPublicOperations = {
+    ...fetchedPublicOperations,
+    operations: fetchedPublicOperations.operations.filter(isCountedInBalance),
+    tokenOperations: fetchedPublicOperations.tokenOperations.filter(isCountedInBalance),
+  };
 
   // sort by date desc
   latestAccountPublicOperations.operations.sort((a, b) => b.date.getTime() - a.date.getTime());
@@ -855,6 +870,22 @@ const validTime = (date: Date | null | undefined) => {
 const isNewer = (date: Date | null | undefined, than: Date | null | undefined) =>
   validTime(date) > validTime(than);
 
+function addMissingPublicOperations(
+  operations: Operation[],
+  newerPublicSyncOperations: Operation[],
+): Operation[] {
+  const operationIds = new Set(operations.map(operation => operation.id));
+  const [, newerPublicOperations] = splitPrivateAndPublicOperations(newerPublicSyncOperations);
+  const missingPublicOperations = newerPublicOperations.filter(
+    operation => !operationIds.has(operation.id),
+  );
+  if (missingPublicOperations.length === 0) return operations;
+
+  return [...operations, ...missingPublicOperations].sort(
+    (a, b) => b.date.getTime() - a.date.getTime(),
+  );
+}
+
 /**
  * A shape is computed from the snapshot its sync started with, but is applied to `initialAccount`:
  * the account as it is when the shape lands. The private sync runs for minutes and, from the sync
@@ -863,8 +894,10 @@ const isNewer = (date: Date | null | undefined, than: Date | null | undefined) =
  * and only private ones `lastPrivateSyncDate`, so whichever side `initialAccount` is newer on keeps
  * its fields.
  *
- * Operations, `syncHash` and the migration markers still come from the landing shape: the markers
- * and the hash decide the next sync's cursors, so they must describe the operations stored with them.
+ * `syncHash` and the migration markers come from the landing shape, and so do the operations: the
+ * markers and the hash decide the next sync's cursors, so they must describe the operations stored
+ * with them. The public operations that only the newer public sync holds are added, because the
+ * transparent balance it brought already counts them.
  */
 function keepNewerSyncFields(initialAccount: AleoAccount, syncedAccount: AleoAccount): AleoAccount {
   const initialResources = initialAccount.aleoResources;
@@ -895,12 +928,17 @@ function keepNewerSyncFields(initialAccount: AleoAccount, syncedAccount: AleoAcc
     }),
   };
   const liquidBalance = aleoResources.transparentBalance.plus(aleoResources.privateBalance ?? 0);
+  const operations = keepInitialPublic
+    ? addMissingPublicOperations(syncedAccount.operations, initialAccount.operations)
+    : syncedAccount.operations;
 
   return {
     ...syncedAccount,
     balance: liquidBalance.plus(sumStakedBalance(aleoResources)),
     spendableBalance: liquidBalance,
     blockHeight: Math.max(initialAccount.blockHeight, syncedAccount.blockHeight),
+    operations,
+    operationsCount: operations.length,
     ...(keepInitialPublic && { lastSyncDate: initialAccount.lastSyncDate }),
     aleoResources,
   };
@@ -921,6 +959,9 @@ function keepNewerSyncFields(initialAccount: AleoAccount, syncedAccount: AleoAcc
  * once a confirmed operation with the same id appears in the confirmed list,
  * the corresponding pending operation is no longer needed.
  * A rejected transaction is listed under another hash, so it matches through `extra.broadcastHash`.
+ *
+ * A conversion stays until the private side shows it or the public side reports a failure:
+ * `applyFrozenConversions` reads it to keep the total correct between the two syncs.
  */
 function removeConfirmedPendingOperations(synced: AleoAccount): AleoAccount {
   const pendingOperations = synced.pendingOperations ?? [];
@@ -944,9 +985,24 @@ function removeConfirmedPendingOperations(synced: AleoAccount): AleoAccount {
   const isPending = (po: Operation) =>
     !confirmedIds.has(po.id) && !rejectedBroadcastHashes.has(po.hash);
 
+  const [privateOperations, publicOperations] = splitPrivateAndPublicOperations(synced.operations);
+  const failedPublicOperations = publicOperations.filter(operation => operation.hasFailed);
+  const settledConversionHashes = new Set(
+    [...privateOperations, ...failedPublicOperations].map(operation => operation.hash),
+  );
+
+  const isConfirmed = (operation: Operation) => {
+    if (rejectedBroadcastHashes.has(operation.hash)) {
+      return true;
+    }
+    return isConversion(operation)
+      ? settledConversionHashes.has(operation.hash)
+      : confirmedIds.has(operation.id);
+  };
+
   return {
     ...synced,
-    pendingOperations: pendingOperations.filter(isPending),
+    pendingOperations: pendingOperations.filter(po => !isConfirmed(po)),
     ...(synced.subAccounts && {
       subAccounts: synced.subAccounts.map(sa => ({
         ...sa,
@@ -956,8 +1012,60 @@ function removeConfirmedPendingOperations(synced: AleoAccount): AleoAccount {
   };
 }
 
+function getPrivateBalanceChange(conversion: AleoOperation): BigNumber {
+  return conversion.extra.functionId === EXPLORER_TRANSFER_TYPES.PRIVATE_TO_PUBLIC
+    ? conversion.value.plus(conversion.fee).negated()
+    : conversion.value;
+}
+
+// The private balance follows the public side until the unspent records agree with it.
+function getPrivateBalanceCorrection(
+  account: AleoAccount,
+  unspentRecords: AleoUnspentRecord[],
+): BigNumber {
+  const conversions = (account.pendingOperations ?? []).filter(isConversion);
+  const conversionsOnPublicSide = new Set(getFrozenConversions(account));
+  const recordTransactionIds = new Set(unspentRecords.map(record => record.transaction_id.trim()));
+
+  return conversions.reduce((correction, conversion) => {
+    const isOnPublicSide = conversionsOnPublicSide.has(conversion);
+    const isInRecords = recordTransactionIds.has(conversion.hash);
+    if (isOnPublicSide === isInRecords) return correction;
+
+    const privateBalanceChange = getPrivateBalanceChange(conversion);
+    return isOnPublicSide
+      ? correction.plus(privateBalanceChange)
+      : correction.minus(privateBalanceChange);
+  }, new BigNumber(0));
+}
+
+function applyFrozenConversions(account: AleoAccount): AleoAccount {
+  const resources = account.aleoResources;
+  const unspentRecords = resources?.unspentPrivateRecords;
+  if (!resources || !unspentRecords) return account;
+
+  const privateBalanceWithCorrection = sumPrivateRecords(unspentRecords).plus(
+    getPrivateBalanceCorrection(account, unspentRecords),
+  );
+  const privateBalance = BigNumber.max(privateBalanceWithCorrection, 0);
+  if (resources.privateBalance?.eq(privateBalance)) return account;
+
+  const liquidBalance = resources.transparentBalance.plus(privateBalance);
+
+  return {
+    ...account,
+    balance: liquidBalance.plus(sumStakedBalance(resources)),
+    spendableBalance: liquidBalance,
+    aleoResources: { ...resources, privateBalance },
+  };
+}
+
 export function postSync(initialAccount: AleoAccount, syncedAccount: AleoAccount): AleoAccount {
-  return removeConfirmedPendingOperations(keepNewerSyncFields(initialAccount, syncedAccount));
+  const account = removeConfirmedPendingOperations(
+    keepNewerSyncFields(initialAccount, syncedAccount),
+  );
+
+  return applyFrozenConversions(account);
 }
 
 export const sync = makeSync<AleoTransaction, AleoAccount>({

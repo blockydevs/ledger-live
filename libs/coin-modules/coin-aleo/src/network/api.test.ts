@@ -365,6 +365,39 @@ describe("apiClient", () => {
     });
   });
 
+  describe("getAccountBalanceWithHeight", () => {
+    it("should fetch the balance with the height it was read at", async () => {
+      const mockResponse = { data: "1000000u64", height: 123 };
+      jest.mocked(network).mockResolvedValue({ data: mockResponse, status: 200 });
+
+      const result = await apiClient.getAccountBalanceWithHeight(mockConfig, MOCK_ALEO_ADDRESS);
+
+      expect(network).toHaveBeenCalledTimes(1);
+      expect(network).toHaveBeenCalledWith({
+        method: "GET",
+        url: `${mockConfig.apiUrls.node}/v2/${mockConfig.networkType}/program/credits.aleo/mapping/account/${MOCK_ALEO_ADDRESS}?metadata=true`,
+      });
+      expect(result).toEqual(mockResponse);
+    });
+
+    it("should return a null value with the height when account has no balance", async () => {
+      const mockResponse = { data: null, height: 123 };
+      jest.mocked(network).mockResolvedValue({ data: mockResponse, status: 200 });
+
+      const result = await apiClient.getAccountBalanceWithHeight(mockConfig, MOCK_ALEO_ADDRESS);
+
+      expect(result).toEqual(mockResponse);
+    });
+
+    it("should throw an error when network request fails", async () => {
+      jest.mocked(network).mockRejectedValue(new Error("Network error"));
+
+      await expect(
+        apiClient.getAccountBalanceWithHeight(mockConfig, MOCK_ALEO_ADDRESS),
+      ).rejects.toThrow("Network error");
+    });
+  });
+
   describe("getTokens", () => {
     it("should fetch the token registry with no params by default", async () => {
       const mockResponse = getMockedGetTokensResponse();

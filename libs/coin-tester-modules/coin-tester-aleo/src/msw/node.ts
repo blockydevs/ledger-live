@@ -1,5 +1,6 @@
 import type {
   AleoLatestBlockResponse,
+  AleoMappingValueWithHeightResponse,
   AleoPublicTransactionDetailsResponse,
   AleoTransition,
 } from "@ledgerhq/coin-aleo/types";
@@ -19,6 +20,13 @@ export async function fetchLatestBlockV2(): Promise<AleoLatestBlockResponse> {
 
 export function fetchAccountBalanceV2(address: string): Promise<string | null> {
   return getMapping(PROGRAM_ID.CREDITS, "account", address);
+}
+
+export async function fetchAccountBalanceWithHeightV2(
+  address: string,
+): Promise<AleoMappingValueWithHeightResponse> {
+  const data = await fetchAccountBalanceV2(address);
+  return { data, height: await getLatestHeight() };
 }
 
 function toApiTransition(transition: DevnodeTransition): AleoTransition {

@@ -42,6 +42,24 @@ describe("getAccountBalance", () => {
   });
 });
 
+describe("getAccountBalanceWithHeight", () => {
+  it("returns a u64 balance and the height for an account with public funds", async () => {
+    const response = await apiClient.getAccountBalanceWithHeight(config, testnetAddress);
+
+    expect(response.data).toMatch(/^\d+u64$/);
+    expect(Number.isInteger(response.height)).toBe(true);
+    expect(response.height).toBeGreaterThan(0);
+  });
+
+  it("returns a null value and the height for an account with no public credits balance", async () => {
+    const response = await apiClient.getAccountBalanceWithHeight(config, emptyAddress);
+
+    expect(response.data).toBeNull();
+    expect(Number.isInteger(response.height)).toBe(true);
+    expect(response.height).toBeGreaterThan(0);
+  });
+});
+
 describe("getTokenBalance", () => {
   it("returns the raw balance string for a known account holding the token", async () => {
     const balance = await apiClient.getTokenBalance(config, TEST_TOKEN_PROGRAM_ID, testnetAddress);
