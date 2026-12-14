@@ -8,6 +8,7 @@ import type { GenericTransaction } from "../../generic-coin-framework/types";
 import {
   applyMemoToTransaction,
   buildRecipientTransactionPatch,
+  algorandMemoPatch,
   cosmosMemoPatch,
   stacksMemoPatch,
 } from "./memo";
@@ -56,8 +57,16 @@ describe("applyMemoToTransaction", () => {
       });
     });
 
+    it("algorand: empty string clears memo/memoType/memoValue", () => {
+      expect(applyMemoToTransaction("algorand", "", undefined, {})).toEqual({
+        memo: undefined,
+        memoType: null,
+        memoValue: undefined,
+      });
+    });
+
     it("unknown family: empty string clears the generic memo", () => {
-      expect(applyMemoToTransaction("algorand", "")).toEqual({ memo: undefined });
+      expect(applyMemoToTransaction("mina", "")).toEqual({ memo: undefined });
     });
 
     it("ton: empty string keeps the comment text an empty string, not undefined", () => {
@@ -102,8 +111,16 @@ describe("applyMemoToTransaction", () => {
       });
     });
 
+    it("algorand: sets memo for the legacy bridge and the note kind for the generic one", () => {
+      expect(applyMemoToTransaction("algorand", "hello", "MEMO_TEXT", {})).toEqual({
+        memo: "hello",
+        memoType: "note",
+        memoValue: "hello",
+      });
+    });
+
     it("unknown family: generic memo", () => {
-      expect(applyMemoToTransaction("algorand", "note")).toEqual({ memo: "note" });
+      expect(applyMemoToTransaction("mina", "note")).toEqual({ memo: "note" });
     });
   });
 });
@@ -261,6 +278,31 @@ describe("Stacks memo survives shared intent construction end to end", () => {
       type: "string",
       kind: "memo",
       value: "1234",
+    });
+  });
+});
+
+describe("Algorand memo survives shared intent construction end to end", () => {
+  const account = { currency: { name: "algorand", units: [{}] } } as Account;
+
+  it("still yields the note-kind StringMemo after a raw serialization round trip", async () => {
+    const transaction = {
+      family: "algorand",
+      amount: new BigNumber(1000),
+      recipient: "RECIPIENT_ADDRESS",
+      useAllAmount: false,
+      fees: null,
+      ...algorandMemoPatch("hello"),
+    } as unknown as Transaction;
+
+    const raw = JSON.parse(JSON.stringify(await toTransactionRaw(transaction)));
+    const restored = (await fromTransactionRaw(raw)) as unknown as GenericTransaction;
+
+    expect(restored).toMatchObject({ memo: "hello" });
+    expect(transactionToIntent(account, restored).memo).toEqual({
+      type: "string",
+      kind: "note",
+      value: "hello",
     });
   });
 });

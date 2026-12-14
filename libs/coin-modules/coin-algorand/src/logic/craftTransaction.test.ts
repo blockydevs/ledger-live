@@ -292,7 +292,7 @@ describe("craftApiTransaction", () => {
     expect((result.details as { txPayload: { type: string } }).txPayload.type).toBe("pay");
   });
 
-  it("should craft an opt-in without an asset reference as a 0-ALGO self-payment", async () => {
+  it("should reject an opt-in without an asset reference", async () => {
     const intent: TransactionIntent<AlgorandMemo> = {
       intentType: "transaction",
       type: "optIn",
@@ -304,8 +304,80 @@ describe("craftApiTransaction", () => {
 
     const crafted = craftApiTransaction(mockAlgorandContext, intent);
 
-    // LIVE-35920 flips this to: await expect(crafted).rejects.toThrow();
-    await expect(crafted).resolves.toMatchObject({ details: { txPayload: { type: "pay" } } });
+    await expect(crafted).rejects.toThrow("The opt-in intent has no ASA id");
+  });
+
+  it("should craft an opt-in as a 0-amount ASA transfer to the sender", async () => {
+    const intent: TransactionIntent<AlgorandMemo> = {
+      intentType: "transaction",
+      type: "optIn",
+      sender: "SENDER_ADDR",
+      recipient: "",
+      amount: 0n,
+      asset: {
+        type: "token",
+        assetReference: "12345",
+        assetOwner: "SENDER_ADDR",
+      },
+      memo: { type: "string", kind: "note", value: "opt-in note" },
+    };
+
+    const result = await craftApiTransaction(mockAlgorandContext, intent);
+
+    const decoded = decodeTxPayload(result.transaction);
+    expect(decoded.type).toBe("axfer");
+    expect(decoded.amt).toBe(0);
+    expect(decoded.xaid).toBe(12345);
+    expect(Buffer.from(decoded.snd as Uint8Array).toString()).toBe(intent.sender);
+    expect(Buffer.from(decoded.arcv as Uint8Array).toString()).toBe(intent.sender);
+    expect(Buffer.from(decoded.note as Uint8Array).toString()).toBe("opt-in note");
+    expect(result.details).toEqual({ txPayload: expect.objectContaining({ type: "axfer" }) });
+  });
+
+  it("should craft a send of an asset typed with the generic token type as an ASA transfer", async () => {
+    const intent: TransactionIntent<AlgorandMemo> = {
+      intentType: "transaction",
+      type: "send",
+      sender: "SENDER_ADDR",
+      recipient: "RECIPIENT_ADDR",
+      amount: 500n,
+      asset: { type: "token", assetReference: "12345" },
+    };
+
+    const result = await craftApiTransaction(mockAlgorandContext, intent);
+
+    expect(decodeTxPayload(result.transaction)).toMatchObject({ type: "axfer", xaid: 12345 });
+  });
+
+  it("should craft an intent without a type as a send", async () => {
+    const intent = {
+      intentType: "transaction",
+      sender: "SENDER_ADDR",
+      recipient: "RECIPIENT_ADDR",
+      amount: 500n,
+      asset: { type: "native" },
+    } as TransactionIntent<AlgorandMemo>;
+
+    const untyped = await craftApiTransaction(mockAlgorandContext, intent);
+    const send = await craftApiTransaction(mockAlgorandContext, { ...intent, type: "send" });
+
+    expect(untyped).toEqual(send);
+    expect(decodeTxPayload(send.transaction)).toMatchObject({ type: "pay", amt: 500 });
+  });
+
+  it("should reject an unsupported intent type", async () => {
+    const intent: TransactionIntent<AlgorandMemo> = {
+      intentType: "transaction",
+      type: "claimReward",
+      sender: "SENDER_ADDR",
+      recipient: "RECIPIENT_ADDR",
+      amount: 500n,
+      asset: { type: "native" },
+    };
+
+    await expect(craftApiTransaction(mockAlgorandContext, intent)).rejects.toThrow(
+      "Unsupported Algorand intent type: claimReward",
+    );
   });
 
   it("should throw for non-send transaction intents", async () => {

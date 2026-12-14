@@ -9,6 +9,7 @@ import {
   RecipientRequired,
   InvalidAddressBecauseDestinationIsAlsoSource,
   AmountRequired,
+  FeeTooHigh,
   NotEnoughBalance,
   NotEnoughBalanceInParentAccount,
   NotEnoughBalanceBecauseDestinationNotCreated,
@@ -17,27 +18,51 @@ import { isValidAddress } from "algosdk";
 import type { AlgorandContext } from "../config";
 import { AlgorandASANotOptInInRecipient, AlgorandMemoExceededSizeError } from "../errors";
 import { getAccount } from "../network";
-import type { AlgorandMemo } from "../types";
-import { ALGORAND_MIN_ACCOUNT_BALANCE } from "./common";
+import type { AlgorandMemo, AlgorandOperationMode } from "../types";
+import { ALGORAND_MIN_ACCOUNT_BALANCE, isAsaAsset } from "./common";
 import { validateMemo } from "./validateMemo";
 
-/**
- * Validate a transaction intent for Algorand
- * @param intent - The transaction intent
- * @param balances - Current account balances
- * @param customFees - Optional custom fees
- * @returns Validation result with errors, warnings, and amounts
- */
-export async function validateIntent(
+function validateOptIn(
+  intent: TransactionIntent<AlgorandMemo>,
+  balances: Balance[],
+  fees: bigint,
+): TransactionValidation {
+  const errors: Record<string, Error> = {};
+
+  if (!isAsaAsset(intent.asset)) {
+    errors.assetId = new Error("Asset Id is not set");
+  }
+
+  const nativeBalance = balances.find(b => b.asset.type === "native");
+  const balance = nativeBalance?.value ?? 0n;
+  const locked = nativeBalance?.locked ?? 0n;
+  if (balance - locked - ALGORAND_MIN_ACCOUNT_BALANCE < fees) {
+    errors.amount = new NotEnoughBalance();
+  }
+
+  const memoValue = intent.memo?.type === "string" ? intent.memo.value : undefined;
+  if (memoValue && !validateMemo(memoValue)) {
+    errors.transaction = new AlgorandMemoExceededSizeError();
+  }
+
+  return {
+    errors,
+    warnings: {},
+    estimatedFees: fees,
+    amount: 0n,
+    totalSpent: fees,
+  };
+}
+
+async function validateSend(
   context: AlgorandContext,
   intent: TransactionIntent<AlgorandMemo>,
   balances: Balance[],
-  customFees?: FeeEstimation,
+  fees: bigint,
 ): Promise<TransactionValidation> {
   const errors: Record<string, Error> = {};
   const warnings: Record<string, Error> = {};
 
-  const fees = customFees?.value ?? 0n;
   let amount = intent.amount;
 
   // Validate recipient
@@ -55,15 +80,13 @@ export async function validateIntent(
   const locked = nativeBalance?.locked ?? 0n;
 
   // Check for token transfer
-  const isTokenTransfer = intent.asset.type !== "native";
+  const intentAssetRef = isAsaAsset(intent.asset) ? intent.asset.assetReference : undefined;
+  const isTokenTransfer = !!intentAssetRef;
   let tokenBalance: Balance | undefined;
 
   if (isTokenTransfer) {
-    const intentAssetRef = (intent.asset as { assetReference?: string }).assetReference;
     tokenBalance = balances.find(b => {
-      if (b.asset.type !== "asa") return false;
-      const balanceAssetRef = (b.asset as { assetReference?: string }).assetReference;
-      return balanceAssetRef === intentAssetRef;
+      return isAsaAsset(b.asset) && b.asset.assetReference === intentAssetRef;
     });
 
     if (!tokenBalance) {
@@ -84,6 +107,15 @@ export async function validateIntent(
       const spendable = balance - locked - fees;
       amount = spendable > 0n ? spendable : 0n;
     }
+  }
+
+  if (intent.useAllAmount && amount <= 0n) {
+    errors.amount = new NotEnoughBalance();
+  }
+
+  const isNativeAmount = !isTokenTransfer && amount > 0n;
+  if (isNativeAmount && fees * 10n > amount) {
+    warnings.feeTooHigh = new FeeTooHigh();
   }
 
   // Calculate total spent
@@ -117,7 +149,6 @@ export async function validateIntent(
 
       if (isTokenTransfer) {
         // Check if recipient has opted in to the ASA token
-        const intentAssetRef = (intent.asset as { assetReference?: string }).assetReference;
         if (intentAssetRef) {
           const hasOptedIn = recipientAccount.assets.map(a => a.assetId).includes(intentAssetRef);
           if (!hasOptedIn) {
@@ -162,4 +193,32 @@ export async function validateIntent(
     amount,
     totalSpent,
   };
+}
+
+/**
+ * Validate a transaction intent for Algorand
+ * @param intent - The transaction intent
+ * @param balances - Current account balances
+ * @param customFees - Optional custom fees
+ * @returns Validation result with errors, warnings, and amounts
+ */
+export async function validateIntent(
+  context: AlgorandContext,
+  intent: TransactionIntent<AlgorandMemo>,
+  balances: Balance[],
+  customFees?: FeeEstimation,
+): Promise<TransactionValidation> {
+  const fees = customFees?.value ?? 0n;
+  const mode = (intent.type || "send") as AlgorandOperationMode;
+
+  switch (mode) {
+    case "send":
+      return validateSend(context, intent, balances, fees);
+    case "optIn":
+      return validateOptIn(intent, balances, fees);
+    default: {
+      const unsupportedMode: never = mode;
+      throw new Error(`Unsupported Algorand intent type: ${String(unsupportedMode)}`);
+    }
+  }
 }

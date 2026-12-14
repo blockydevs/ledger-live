@@ -27,11 +27,13 @@ jest.mock("./api", () => ({ getCoinModuleApi: jest.fn() }));
 
 const SENDER = "SENDER_ADDRESS";
 const RECIPIENT = "RECIPIENT_ADDRESS";
+const ZERO_ADDRESS = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAY5HFKQ";
 const currency = getCryptoCurrencyById("algorand");
 const context = {
   config: async () => ({ node: "https://node.test", indexer: "https://indexer.test" }),
   logger: jest.fn(),
 } as unknown as AlgorandContext;
+const algorandApi = createApi();
 
 const asaSubAccount = {
   type: "TokenAccount",
@@ -78,13 +80,57 @@ describe("Algorand on the generic adapter", () => {
     jest.clearAllMocks();
   });
 
-  it("drops the note written by the send flow", async () => {
+  it("carries the note written by the send flow as a note-kind memo", async () => {
     const intent = await prepareAndCaptureIntent(
       makeSendTransaction(applyMemoToTransaction("algorand", "hello")),
     );
 
-    // LIVE-35921 flips this to: expect(intent.memo).toEqual({ type: "string", kind: "note", value: "hello" });
-    expect(intent.memo).toEqual({ type: "none" });
+    expect(intent.memo).toEqual({ type: "string", kind: "note", value: "hello" });
+  });
+
+  it("crafts the note written by the send flow into the payload", async () => {
+    jest.mocked(network).mockResolvedValue({
+      status: 200,
+      data: {
+        fee: 0,
+        "min-fee": 1000,
+        "last-round": 1000,
+        "genesis-id": "testnet-v1.0",
+        "genesis-hash": "SGO1GKSzyE7IEPItTxCByw9x8FmnrCDexi9/cOUJOiI=",
+      },
+    });
+
+    const intent = await prepareAndCaptureIntent(
+      makeSendTransaction(applyMemoToTransaction("algorand", "hello")),
+    );
+
+    // algosdk rejects the placeholder addresses of this file
+    const crafted = await algorandApi.craftTransaction(context, {
+      ...intent,
+      sender: ZERO_ADDRESS,
+      recipient: ZERO_ADDRESS,
+    });
+
+    expect(crafted.details).toHaveProperty("txPayload.note", new TextEncoder().encode("hello"));
+  });
+
+  it("rejects a note over 1024 bytes before signing", async () => {
+    jest.mocked(getAccount).mockResolvedValue({
+      address: RECIPIENT,
+      round: 1000,
+      balance: new BigNumber(1_000_000),
+      assets: [],
+    });
+
+    const intent = await prepareAndCaptureIntent(
+      makeSendTransaction(applyMemoToTransaction("algorand", "a".repeat(1025))),
+    );
+
+    const validation = await algorandApi.validateIntent(context, intent, [
+      { value: 10_000_000n, asset: { type: "native" } },
+    ]);
+
+    expect(validation.errors.transaction?.name).toBe("AlgorandMemoExceededSizeError");
   });
 
   it("sends an ASA as an ASA owned by the sender", async () => {
@@ -106,6 +152,44 @@ describe("Algorand on the generic adapter", () => {
     const url = expect.stringMatching(/^https:\/\/node\.test\//);
     expect(network).toHaveBeenCalledTimes(1);
     expect(network).toHaveBeenCalledWith(expect.objectContaining({ url }));
+  });
+
+  it("hands the synced note to the operation as text", async () => {
+    jest.mocked(getAccountTransactions).mockResolvedValue({
+      transactions: [
+        {
+          id: "TX_NOTE",
+          rootId: "TX_NOTE",
+          type: AlgoTransactionType.PAYMENT,
+          senderAddress: RECIPIENT,
+          feesPayer: RECIPIENT,
+          fee: new BigNumber(1000),
+          round: 1000,
+          timestamp: "1700000000",
+          note: "aGVsbG8=",
+          senderRewards: new BigNumber(0),
+          recipientRewards: new BigNumber(0),
+          closeRewards: undefined,
+          closeAmount: undefined,
+          details: {
+            amount: new BigNumber(100),
+            recipientAddress: SENDER,
+            closeToAddress: undefined,
+            closeAmount: undefined,
+          },
+        },
+      ],
+      nextToken: undefined,
+    });
+
+    const page = await algorandApi.listOperations(context, SENDER, {
+      minHeight: 0,
+      order: "desc",
+    });
+
+    const [operation] = page.items.map(op => adaptCoreOperationToLiveOperation(account.id, op));
+
+    expect(operation).toMatchObject({ extra: { memo: "hello" } });
   });
 
   it("builds the ASA sub-account from its balance and its history", async () => {

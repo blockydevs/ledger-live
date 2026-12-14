@@ -6,13 +6,25 @@ import {
   recipientHasAsset,
 } from "./bridgeLogic";
 import { setCoinConfig } from "./config";
+import { computeMaxSpendable } from "./logic/common";
+import { getBalance } from "./logic/getBalance";
 import { getAccount } from "./network";
-import { mockAlgorandConfig } from "./test/context";
-import { buildNetworkAccount, FUNDED_RECIPIENT, UNFUNDED_RECIPIENT } from "./test/fixtures";
+import { mockAlgorandConfig, mockAlgorandContext } from "./test/context";
+import { buildNetworkAccount, FUNDED_RECIPIENT, SENDER, UNFUNDED_RECIPIENT } from "./test/fixtures";
 
 jest.mock("./network", () => ({ getAccount: jest.fn() }));
 
 const mockGetAccount = getAccount as jest.Mock;
+
+const getLegacyMaxSpendable = (balance: number, nbAssets: number) => {
+  const maxSpendable = computeAlgoMaxSpendable({
+    accountBalance: new BigNumber(balance),
+    nbAccountAssets: nbAssets,
+    mode: "send",
+  });
+
+  return BigInt(maxSpendable.toFixed());
+};
 
 describe("bridgeLogic", () => {
   beforeEach(() => {
@@ -95,5 +107,43 @@ describe("bridgeLogic", () => {
 
       expect(spendable.toString()).toBe("0");
     });
+  });
+
+  describe("native send-max parity between the legacy bridge and the api logic", () => {
+    const accounts = [
+      [1000000, 0],
+      [1000000, 2],
+      [100000, 0],
+      [200000, 1],
+      [50000, 0],
+      [100000, 1],
+      [0, 0],
+    ] as const;
+
+    it.each(accounts)(
+      "computeMaxSpendable equals the legacy figure for a balance of %i with %i assets",
+      (balance, nbAssets) => {
+        expect(computeMaxSpendable(BigInt(balance), nbAssets)).toBe(
+          getLegacyMaxSpendable(balance, nbAssets),
+        );
+      },
+    );
+
+    it.each(accounts)(
+      "getBalance leaves the legacy figure unlocked for a balance of %i with %i assets",
+      async (balance, nbAssets) => {
+        mockGetAccount.mockResolvedValue(
+          buildNetworkAccount(SENDER, {
+            balance: String(balance),
+            assets: Array.from({ length: nbAssets }, (_, index) => String(index + 1)),
+          }),
+        );
+
+        const balances = await getBalance(mockAlgorandContext, SENDER);
+        const native = balances[0];
+
+        expect(native.value - (native.locked ?? 0n)).toBe(getLegacyMaxSpendable(balance, nbAssets));
+      },
+    );
   });
 });

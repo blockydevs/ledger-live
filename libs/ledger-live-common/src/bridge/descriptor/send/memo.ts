@@ -37,6 +37,18 @@ export function stacksMemoPatch(value: string | number | null | undefined): {
   return { memo, memoType: memo ? STACKS_MEMO_KIND : null, memoValue: memo };
 }
 
+const ALGORAND_MEMO_KIND = "note";
+
+// Algorand keeps `memo` for its legacy bridge, while the generic bridge only reads `memoType`/`memoValue`.
+export function algorandMemoPatch(value: string | number | null | undefined): {
+  memo: string | undefined;
+  memoType: string | null;
+  memoValue: string | undefined;
+} {
+  const memo = value === undefined || value === null || value === "" ? undefined : String(value);
+  return { memo, memoType: memo ? ALGORAND_MEMO_KIND : null, memoValue: memo };
+}
+
 const memoApplicationRegistry: Record<string, MemoApplicationFn> = {
   // Inlined like every other entry: `TEXT` mirrors `families/solana/transactions`.
   solana: memo => ({
@@ -57,6 +69,7 @@ const memoApplicationRegistry: Record<string, MemoApplicationFn> = {
   stellar: (memo, type) => ({ memoValue: memo, memoType: type }),
   cosmos: memo => cosmosMemoPatch(memo),
   stacks: memo => stacksMemoPatch(memo),
+  algorand: memo => algorandMemoPatch(memo),
   ton: (memo, _type, transaction) => {
     const currentComment = isRecord(transaction.comment) ? transaction.comment : {};
     return {

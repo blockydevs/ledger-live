@@ -56,8 +56,8 @@ export const getTransactionStatus: AccountBridge<
   let amount = transaction.amount;
   let totalSpent = estimatedFees;
 
-  invariant((account as AlgorandAccount).algorandResources, "Algorand family expected");
-  const algorandResources = (account as AlgorandAccount).algorandResources;
+  const { algorandResources } = account;
+  invariant(algorandResources, "Algorand family expected");
 
   const algoSpendableBalance = computeAlgoMaxSpendable({
     accountBalance: account.balance,
